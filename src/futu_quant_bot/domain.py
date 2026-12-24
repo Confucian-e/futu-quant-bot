@@ -38,3 +38,7 @@ class Balance:
     position: Decimal
     sellable: Decimal
     cash: Decimal
+
+
+class Reconnect(Halt):
+    """Rebuild the session before considering any further signals."""

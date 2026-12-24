@@ -1,4 +1,4 @@
-"""Read-only OpenD checks. Run SDK calls in a bounded child process."""
+"""Local OpenD adapter. Only SimGateway exposes simulated order operations."""
 
 import json
 import logging
@@ -15,7 +15,7 @@ from decimal import Decimal, InvalidOperation
 from queue import Full, Queue
 from threading import Event
 
-from ..domain import Balance, Halt, NY
+from ..domain import Balance, Halt, NY, Reconnect
 
 
 HOST = "127.0.0.1"
@@ -265,12 +265,14 @@ class Reader:
                                      session=sdk.Session.RTH), "订阅美股常规行情")
 
     def heartbeat(self, now):
-        state = checked(self.quote.get_global_state(), "网关状态")
+        ret, state = self.quote.get_global_state()
+        if ret != self.sdk.RET_OK:
+            raise Reconnect("网关状态查询失败")
         if (login(state.get("qot_logined")) != "已登录"
                 or login(state.get("trd_logined")) != "已登录"
                 or self.connection_ids() != self.connection or not all(self.connection)
                 or self.lost.is_set()):
-            raise Halt("连接变化、未登录或队列异常，暂停并重新预热")
+            raise Reconnect("连接变化、未登录或队列异常，暂停并重新预热")
         if abs(number(state.get("timestamp")) - Decimal(str(now.timestamp()))) > 5:
             raise Halt("本机与网关时钟偏差过大")
         return state.get("market_us")
@@ -278,6 +280,10 @@ class Reader:
     def market(self, now):
         if self.heartbeat(now) not in ("MORNING", "AFTERNOON"):
             raise Halt("美股不在常规交易时段")
+        market = checked(self.quote.get_market_state([self.symbol]), "标的市场状态")
+        if (len(market) != 1 or market.iloc[0].code != self.symbol
+                or market.iloc[0].market_state not in ("MORNING", "AFTERNOON")):
+            raise Halt("无法确认标的处于常规交易时段")
         rights = checked(self.quote.get_user_info(
             info_field=[self.sdk.UserInfoField.QOTRIGHT]), "行情权限")
         if rights.get("us_qot_right") not in ("LV1", "LV2", "LV3"):
@@ -320,7 +326,10 @@ class Reader:
         row = funds.iloc[0]
         if row.currency != self.sdk.Currency.USD:
             raise Halt("无法确认美元资金")
-        cash = number(row.cash) - number(row.frozen_cash)
+        frozen = number(row.frozen_cash)
+        if frozen < 0:
+            raise Halt("冻结资金异常")
+        cash = number(row.cash) - frozen
         for key in ("us_cash", "usd_net_cash_power"):
             if str(row.get(key)) not in ("N/A", "None", "nan"):
                 cash = min(cash, number(row[key]))
@@ -337,6 +346,51 @@ class Reader:
         if any(row["code"] != self.symbol for row in rows):
             raise Halt("订单查询标的不匹配")
         return rows
+
+
+class SimGateway(Reader):
+    """Only built by the explicitly enabled paper command."""
+
+    def subscribe(self):
+        sdk = self.sdk
+        owner = self
+
+        class Orders(sdk.TradeOrderHandlerBase):
+            def on_recv_rsp(self, rsp):
+                ret, data = super().on_recv_rsp(rsp)
+                if ret != sdk.RET_OK:
+                    owner.lost.set()
+                else:
+                    # Pushes lack acc_id. Treat them as hints, never as account proof.
+                    for row in data.itertuples():
+                        if row.trd_env == sdk.TrdEnv.SIMULATE and row.code == owner.symbol:
+                            owner.emit(("order", str(row.order_id)))
+                return ret, data
+
+        if self._trade.set_handler(Orders()) != sdk.RET_OK:
+            raise Halt("无法注册模拟订单回调")
+        super().subscribe()
+
+    def submit(self, tag, side, price):
+        sdk = self.sdk
+        if side not in ("BUY", "SELL") or not price.is_finite() or price <= 0:
+            raise Halt("委托方向或价格非法")
+        table = checked(self._trade.place_order(
+            code=self.symbol, trd_side=sdk.TrdSide.BUY if side == "BUY" else sdk.TrdSide.SELL,
+            qty=1, price=float(price), order_type=sdk.OrderType.NORMAL, adjust_limit=0,
+            time_in_force=sdk.TimeInForce.DAY, session=sdk.Session.RTH,
+            fill_outside_rth=False, remark=tag, **self.scope), "模拟提交，结果待核实")
+        if len(table) != 1:
+            raise Halt("模拟订单返回不唯一")
+        oid = table.iloc[0].order_id
+        if not isinstance(oid, str) or not oid or oid in ("N/A", "0"):
+            raise Halt("未收到有效订单号")
+        return oid
+
+    def cancel(self, oid):
+        checked(self._trade.modify_order(
+            modify_order_op=self.sdk.ModifyOrderOp.CANCEL, order_id=oid,
+            qty=0, price=0, **self.scope), "撤销模拟订单")
 
 
 if __name__ == "__main__":

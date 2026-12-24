@@ -1,4 +1,5 @@
 import json
+from decimal import Decimal
 
 
 def report(db, run_id, details=False):
@@ -49,4 +50,52 @@ def online_report(db, run_id, cfg, details):
     if details:
         for row in rows:
             print(*row)
-    print("仅观察，未提交订单，不计算模拟收益")
+    if cfg["mode"] == "observe":
+        print("仅观察，未提交订单，不计算模拟收益")
+        return
+    rejected = sum(r[3] not in ("BUY", "SELL", "none") for r in rows)
+    print("风控拒绝", rejected)
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='intents'").fetchone():
+        print("尚无订单记录")
+        return
+    intents = db.execute("""SELECT tag,stamp,side,price,status,filled,average,terminal,oid
+        FROM intents WHERE run_id=? ORDER BY stamp""", (run_id,)).fetchall()
+    print("意图", len(intents), "已确认提交", sum(bool(r[8]) for r in intents),
+          "有成交", sum(Decimal(r[5]) > 0 for r in intents),
+          "未结或未知", sum(not r[7] for r in intents))
+    for tag,stamp,side,price,status,qty,avg,terminal,oid in intents:
+        if details or not terminal:
+            print(stamp, side, price, status, "累计成交", qty, "均价", avg,
+                  "订单尾号", str(oid)[-4:] if oid else "未知")
+        if details:
+            for event in db.execute("SELECT stamp,status,filled,average FROM updates WHERE tag=? ORDER BY rowid", (tag,)):
+                print("  ", *event)
+    if not rows:
+        print("没有可用于估值的收盘价")
+        return
+    fills = db.execute("""SELECT run_id,side,filled,average FROM intents
+        WHERE alias=? AND symbol=? AND stamp<=? ORDER BY stamp""",
+        (cfg["account"], cfg["symbol"], rows[-1][0]))
+    position = cost = realized = Decimal(0)
+    for source, side, qty, avg in fills:
+        qty, avg = Decimal(qty), Decimal(avg)
+        if not qty:
+            continue
+        if side == "BUY":
+            cost = (position*cost + qty*avg) / (position+qty)
+            position += qty
+        else:
+            if source == run_id:
+                realized += qty*(avg-cost)
+            position -= qty
+    unrealized = position*(Decimal(rows[-1][4])-cost)
+    peak = drawdown = Decimal(0)
+    for (value,) in db.execute("SELECT equity FROM positions WHERE run_id=? ORDER BY stamp", (run_id,)):
+        if value is not None:
+            value = Decimal(value)
+            peak = max(peak,value)
+            if peak:
+                drawdown = max(drawdown,(peak-value)/peak)
+    print("按已确认成交计算，持仓", position, "本次已实现", realized,
+          "末次决策收盘价估值的未实现", unrealized, "USD，费用未知")
+    print("可用现金与标的市值合计的采样最大回撤", f"{drawdown:.6%}" if peak else "未知")

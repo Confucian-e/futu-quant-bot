@@ -1,6 +1,6 @@
 # futu-quant-bot
 
-已实现 M0 只读检查与 M1 离线回放。`doctor`连接本机 OpenD，检查行情、交易服务器登录状态和美股模拟账户。不会下单、撤单、解锁交易或自动启动网关。
+支持只读诊断、历史行情下载、离线回放、在线观察和富途模拟交易。只有 `paper --enable-paper-orders` 可以提交或撤销模拟订单。没有实盘模式或交易解锁入口。
 
 ## 首次运行
 
@@ -22,14 +22,14 @@ uv run python -m futu_quant_bot
 uv run python -m futu_quant_bot doctor --symbol US.AAPL
 ```
 
-只连接 `127.0.0.1`，默认端口为 11111。自定义端口可在命令末尾加 `--port 12345`。SDK 初始化时需要能写入用户主目录下的富途日志目录。SDK 子进程最多等待 20 秒，超时请核对端口、网关响应与登录状态。
+只连接 `127.0.0.1`，默认端口为 11111。自定义端口可在命令末尾加 `--port 12345`。SDK 初始化时需要能写入用户主目录下的富途日志目录。doctor 的 SDK 子进程最多等待 20 秒，超时请核对端口、网关响应与登录状态。
 
 ## 读懂结果
 
 - 退出码 0 表示只读检查通过。常规时段休市可以通过，快照时间为美东当前价更新时间，可能停留在上个交易日。检查不判断实时推送是否及时。
 - 退出码 1 表示连接、登录、权限、时段识别、快照或账户检查未通过。端口未监听时先检查 OpenD 是否已启动。未知表示无法确认，不能据此判断账户缺失。
 - 退出码 2 表示参数或本地账户 ID 格式错误。运行 `uv run python -m futu_quant_bot doctor --help` 查看参数。
-- 美股权限只读取 SDK 的 `UserInfoField.QOTRIGHT`。NO 表示无权限，BMP 不支持订阅。快照和权限等级均不能证明实时订阅成功。当前版本不发起订阅，始终显示不可进入 paper。
+- 美股权限只读取 SDK 的 `UserInfoField.QOTRIGHT`。NO 表示无权限，BMP 不支持订阅。快照和权限等级均不能证明实时订阅成功。`doctor` 不发起订阅，所以不会单独批准进入 paper。
 - 只统计拥有 US 市场权限、状态为 ACTIVE 的 SIMULATE / STOCK_AND_OPTION 账户。不设置 `FUTU_SIM_ACC_ID` 时统计全部候选，不自动选择。若有多个候选，在本机 shell 中设置该变量为目标模拟账户的数字 ID 后重试。可以用 `unset FUTU_SIM_ACC_ID` 恢复统计全部候选。程序不输出账户 ID，也不读取 .env 文件。
 
 ## SDK 核对记录
@@ -57,11 +57,30 @@ uv run python -m futu_quant_bot report --run-id RUN_ID --details
 
 ## M2 在线观察
 
-在运行命令的终端设置 `FUTU_SIM_ACC_ID` 为美股股票模拟账户的数字 ID。请勿将账户 ID 写入仓库。用 `--once` 验证账户、持仓、资金和订阅，省略它则持续观察，按 Ctrl-C 退出。
+在项目根目录打开 zsh 终端，输入与你的美股股票模拟账户对应的 OpenAPI `acc_id`，不要输入牛牛号、登录密码或交易密码。下面的 read 命令会隐藏输入，按回车结束。请勿将账户 ID 写入仓库。用 `--once` 验证账户、持仓、资金和订阅，省略它则持续观察，按 Ctrl-C 退出。
 
-```bash
+```zsh
+read -rs "FUTU_SIM_ACC_ID?美股模拟账户 acc_id: "
+echo
+export FUTU_SIM_ACC_ID
 uv run python -m futu_quant_bot observe --symbol US.AAPL --once
 uv run python -m futu_quant_bot observe --symbol US.AAPL
 ```
 
 观察器只查询账户。SDK 回调将窗口通知入队，消费循环用下一窗口的推送确认前一根结束，再读取前一交易日及当天已收盘的不复权历史线校验完整性并预热。每根最多决策一次，启动前、断线期间、超过 30 秒及收盘后的窗口不追单。连接变化自动重建，最多重试 3 次。日志使用本地 SQLite，可用 `report --run-id RUN_ID --details` 查看。观察不会生成虚构成交。
+
+## M3 模拟交易
+
+首次启动前在 App 中确认指定美股模拟账户的 AAPL 持仓和未完成委托均为零。保持 OpenD 登录，先运行上述只读检查。在同一个终端、同一个项目根目录，确认愿意让策略自动提交和撤销模拟委托后执行以下命令。
+
+```bash
+uv run python -m futu_quant_bot paper --symbol US.AAPL --enable-paper-orders
+```
+
+- 该命令持续运行，只有在美股常规时段，出现新的 5/20 均线交叉且检查通过后才下单。首版白名单只有 US.AAPL。每单 1 股，只做多，最多持有 1 股，最多 1 笔挂单，每个美东交易日最多 10 笔意图。提交结果未知也计入当日额度。可用现金、可卖量、交易状态、报价时效、价格步长和本地账本都要通过检查。
+- 委托为模拟环境的 DAY 限价单，使用信号收盘价，报价步长必须为 0.01 美元，价格不对齐则拒绝。到下一窗口结束仍未完成时请求撤余单。Ctrl-C 会停止新单并尝试撤销和确认本程序的未结订单，不自动卖出已有持仓。
+- 进程锁和订单账本保存在项目的 `data/` 中。不要跨副本运行同一账户，不要删除账本规避风控。程序在提交前持久化唯一意图，推送仅触发指定模拟账户的重新查询，按累计成交量和均价更新。重启时核对当前委托、历史订单和持仓，不自动重发状态不明的订单。发现外部订单、持仓差异、撤单未确认或账本冲突时，先在富途 App 核对，不要反复启动。
+- 终端会显示 run_id。用 `uv run python -m futu_quant_bot report --run-id RUN_ID --details` 对照 App 中的订单尾号、成交、撤单及持仓。报告基于已确认成交，估值取最后一次决策的收盘价，费用未知。采样回撤用可用现金和该标的市值计算，会受到冻结资金影响。
+- 已通过假网关测试。首次接入实际模拟账户时，需要在常规交易时段验证推送与成交结果。账户 ID 只在本机设置，完成后可运行 `unset FUTU_SIM_ACC_ID`。
+
+SDK 参考 [订阅](https://openapi.futunn.com/futu-api-doc/quote/sub.html)、[模拟交易](https://openapi.futunn.com/futu-api-doc/qa/trade.html)、[下单](https://openapi.futunn.com/futu-api-doc/trade/place-order.html)、[改单撤单](https://openapi.futunn.com/futu-api-doc/trade/modify-order.html)、[订单查询](https://openapi.futunn.com/futu-api-doc/trade/get-order-list.html) 和 [历史订单](https://openapi.futunn.com/futu-api-doc/trade/get-history-order-list.html)。

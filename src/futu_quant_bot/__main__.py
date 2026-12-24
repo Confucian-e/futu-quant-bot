@@ -30,6 +30,12 @@ def main(argv=None):
     observe.add_argument("--symbol", required=True)
     observe.add_argument("--port", type=int, default=11111)
     observe.add_argument("--once", action="store_true", help="检查账户和订阅后退出")
+    paper = commands.add_parser("paper", help="仅限模拟账户，允许策略提交和撤销模拟订单",
+                                allow_abbrev=False)
+    paper.add_argument("--symbol", required=True, choices=["US.AAPL"])
+    paper.add_argument("--port", type=int, default=11111)
+    paper.add_argument("--enable-paper-orders", required=True, action="store_true")
+    paper.set_defaults(once=False)
     args = parser.parse_args(argv)
     if not args.command:
         parser.print_help()
@@ -38,7 +44,7 @@ def main(argv=None):
         parser.error("端口范围为 1–65535")
     if hasattr(args, "symbol") and not re.fullmatch(r"US\.[A-Z]{1,6}(?:[.-][A-Z])?", args.symbol):
         parser.error("请使用美股代码，例如 US.AAPL")
-    if args.command == "observe":
+    if args.command in ("observe", "paper"):
         account = os.getenv("FUTU_SIM_ACC_ID", "")
         if not re.fullmatch("[1-9][0-9]{0,19}", account) or int(account) >= 2**64:
             parser.error("请在本机设置有效的 FUTU_SIM_ACC_ID")
@@ -75,7 +81,7 @@ def main(argv=None):
     scope = "指定 ID" if target else "未指定 ID，统计全部候选"
     count = result.matches if result.matches is not None else "未知"
     print(f"可用美股模拟账户匹配数  {count}（{scope}）")
-    print("paper  不可进入（仅支持只读检查和离线回放）")
+    print("paper  不可进入（doctor 只读，尚未验证订阅、持仓和订单）")
 
     if result.error:
         print(result.error)

@@ -21,7 +21,7 @@ def feed(tmp_path, monkeypatch):
     bars = series(101, 102)
     db = store.connect(tmp_path/"bot.db")
     db.execute("CREATE TABLE inputs(run_id,stamp,digest,price,warmup)")
-    gateway = Mock(lost=Event())
+    gateway = Mock(lost=Event(), symbol="US.AAPL")
     gateway.orders.return_value = []
     gateway.balance.return_value = ZERO
     gateway.market.return_value = D("0.01")
