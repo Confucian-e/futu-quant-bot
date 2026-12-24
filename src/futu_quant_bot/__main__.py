@@ -4,6 +4,7 @@ import re
 from importlib.metadata import PackageNotFoundError, version
 
 from .adapters.futu import HOST, probe
+from .sessions import MODES
 
 
 def main(argv=None):
@@ -14,7 +15,7 @@ def main(argv=None):
     )
     doctor.add_argument("--symbol", required=True, help="美股代码，例如 US.AAPL")
     doctor.add_argument("--port", type=int, default=11111, help="OpenD 端口，默认 11111")
-    for name, help_text in (("fetch", "下载常规时段历史行情"), ("replay", "离线回放")):
+    for name, help_text in (("fetch", "下载历史行情"), ("replay", "离线回放")):
         sub = commands.add_parser(name, help=help_text, allow_abbrev=False)
         sub.add_argument("--symbol", required=True)
         sub.add_argument("--start", required=True)
@@ -36,6 +37,10 @@ def main(argv=None):
     paper.add_argument("--port", type=int, default=11111)
     paper.add_argument("--enable-paper-orders", required=True, action="store_true")
     paper.set_defaults(once=False)
+    for name in ("fetch", "replay", "observe", "paper"):
+        commands.choices[name].add_argument(
+            "--session", choices=MODES, type=str.upper, default="RTH",
+            help="RTH 仅常规时段（默认），ETH 含盘前、盘中、盘后，不含夜盘")
     args = parser.parse_args(argv)
     if not args.command:
         parser.print_help()

@@ -17,6 +17,7 @@ from .bars import normalize
 from .domain import Halt, NY, STEP, Reconnect
 from .risk import TICK, action_for
 from .strategy import MovingAverage
+from .sessions import bounds, day_schedule, ends, series_key
 
 TERMINAL = {"FILLED_ALL", "CANCELLED_ALL", "CANCELLED_PART", "SUBMIT_FAILED",
             "FAILED", "DISABLED", "DELETED"}
@@ -37,11 +38,9 @@ def recent(gateway, end):
         raise Halt("非交易日或日历缺失")
     expected = []
     for session in sessions.itertuples():
-        stamp = session.open.to_pydatetime().astimezone(UTC) + STEP
-        while stamp <= session.close and stamp <= end:
-            expected.append(stamp)
-            stamp += STEP
-    if expected[-1] != end or end >= sessions.iloc[-1].close:
+        expected.extend(ends(session, gateway.mode, end))
+    start, stop = bounds(sessions.iloc[-1], gateway.mode)
+    if not start < end < stop or expected[-1] != end:
         raise Halt("窗口不在可发单时段")
     data = gateway.history(sessions.index[0].date(), day)
     bars = normalize(data["rows"], data["resets"], expected, end)
@@ -99,9 +98,13 @@ class Consumer:
         # A push for the next (still forming) bar confirms the preceding boundary.
         current = datetime.fromisoformat(key).replace(tzinfo=NY).astimezone(UTC)
         end = current - STEP
-        if end.astimezone(NY).strftime("%H:%M") < "09:35":
-            return
         if end <= self.last or not fresh(end, self.now()):
+            return
+        row = day_schedule(end.astimezone(NY).date())
+        if row is None:
+            return
+        start, stop = bounds(row, self.session.gateway.mode)
+        if not start < end < stop:
             return
         self.last = end
         session = self.session
@@ -127,7 +130,7 @@ class Consumer:
             db.executemany("""INSERT OR REPLACE INTO bars
                 (symbol,series,start,end,open,high,low,close,volume,reset)
                 VALUES(?,?,?,?,?,?,?,?,?,?)""",
-                ((gateway.symbol, store.SERIES, *row) for row in store.records(bars)))
+                ((gateway.symbol, series_key(gateway.mode), *row) for row in store.records(bars)))
             db.execute("INSERT INTO decisions VALUES(?,?,?,?,?)",
                        (session.run_id, stamp, reason, target, action))
             db.execute("INSERT INTO positions VALUES(?,?,?,?,?)",
@@ -181,7 +184,7 @@ def gateway_for(stack, args, account):
     for ctx in (quote, trade):
         ctx.set_sync_query_connect_timeout(4)
     adapter = SimGateway if args.command == "paper" and args.enable_paper_orders else Reader
-    return adapter(sdk, quote, trade, account, args.symbol)
+    return adapter(sdk, quote, trade, account, args.symbol, args.session)
 
 
 def run(args, account):
@@ -205,11 +208,11 @@ def run(args, account):
         run_id = uuid4().hex
         config = dict(mode=args.command, symbol=args.symbol, strategy=STRATEGY,
                       tick=str(TICK), max_daily=10, quantity=1, stale_seconds=30,
-                      series=store.SERIES, account=alias, started=clock().isoformat())
+                      series=series_key(args.session), account=alias, started=clock().isoformat())
         with db:
             db.execute("CREATE TABLE IF NOT EXISTS inputs(run_id,stamp,digest,price,warmup)")
             db.execute("INSERT INTO runs VALUES(?,?,?,?)", (run_id, json.dumps(config), "", "{}"))
-        print("run_id", run_id, flush=True)
+        print("run_id", run_id, args.session, flush=True)
         for attempt in range(4):
             if stop.is_set():
                 return 1

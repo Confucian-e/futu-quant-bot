@@ -19,6 +19,7 @@ from test_replay import series
 
 
 class Fake:
+    mode = "RTH"
     symbol = "US.AAPL"
     connection = (1,2)
 
@@ -238,10 +239,11 @@ def test_paper_cli_denies_by_default(monkeypatch,args):
     assert error.value.code == 2
 
 
-def test_all_calls_scoped_to_simulated_account():
+@pytest.mark.parametrize("mode", ["RTH", "ETH"])
+def test_all_calls_scoped_to_simulated_account(mode):
     sdk = SimpleNamespace(
         TrdEnv=SimpleNamespace(SIMULATE="SIMULATE"), TrdSide=SimpleNamespace(BUY="BUY",SELL="SELL"),
-        TimeInForce=SimpleNamespace(DAY="DAY"), Session=SimpleNamespace(RTH="RTH"),
+        TimeInForce=SimpleNamespace(DAY="DAY"), Session=SimpleNamespace(RTH="RTH",ETH="ETH"),
         OrderType=SimpleNamespace(NORMAL="NORMAL"),Currency=SimpleNamespace(USD="USD"),
         ModifyOrderOp=SimpleNamespace(CANCEL="CANCEL"))
     trade = Mock()
@@ -250,7 +252,7 @@ def test_all_calls_scoped_to_simulated_account():
     trade.accinfo_query.return_value = 0,pd.DataFrame([dict(currency="USD",cash=200,frozen_cash=50)])
     trade.position_list_query.return_value = trade.order_list_query.return_value = (0,pd.DataFrame())
     trade.history_order_list_query.return_value = 0,pd.DataFrame()
-    g = SimGateway(sdk,Mock(),trade,123,"US.AAPL")
+    g = SimGateway(sdk,Mock(),trade,123,"US.AAPL",mode)
     assert g.balance().cash == 150
     g.orders()
     g.orders(True,"2025-06-02","2025-06-02")
@@ -262,7 +264,8 @@ def test_all_calls_scoped_to_simulated_account():
         assert method.call_args.kwargs["acc_id"] == 123
         assert method.call_args.kwargs["trd_env"] == "SIMULATE"
     params = trade.place_order.call_args.kwargs
-    assert params["qty"] == 1 and params["session"] == "RTH" and not params["fill_outside_rth"]
+    assert params["qty"] == 1 and params["session"] == mode
+    assert params["fill_outside_rth"] is (mode == "ETH")
     assert params["time_in_force"] == "DAY" and params["order_type"] == "NORMAL"
     assert trade.modify_order.call_args.kwargs["modify_order_op"] == "CANCEL"
     trade.unlock_trade.assert_not_called()

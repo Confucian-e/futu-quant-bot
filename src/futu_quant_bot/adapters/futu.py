@@ -15,6 +15,7 @@ from decimal import Decimal, InvalidOperation
 from queue import Full, Queue
 from threading import Event
 
+from ..sessions import MODES, REGULAR, market_states
 from ..domain import Balance, Halt, NY, Reconnect
 
 
@@ -45,8 +46,12 @@ def login(value):
 def session(value):
     if value in ("MORNING", "AFTERNOON"):
         return f"常规交易中 ({value})"
-    if value in ("NONE", "CLOSED", "REST", "WAITING_OPEN", "PRE_MARKET_BEGIN",
-                 "PRE_MARKET_END", "AFTER_HOURS_BEGIN", "AFTER_HOURS_END",
+    if value == "PRE_MARKET_BEGIN":
+        return "盘前 (PRE_MARKET_BEGIN)"
+    if value == "AFTER_HOURS_BEGIN":
+        return "盘后 (AFTER_HOURS_BEGIN)"
+    if value in ("NONE", "CLOSED", "REST", "WAITING_OPEN",
+                 "PRE_MARKET_END", "AFTER_HOURS_END",
                  "NIGHT_OPEN", "NIGHT_END"):
         return f"常规时段休市 ({value})"
     return "未知"
@@ -150,7 +155,13 @@ class HistoryError(ValueError):
     pass
 
 
-def history_pages(quote, sdk, symbol, start, end, sleep):
+def sdk_session(sdk, mode):
+    if mode not in MODES:
+        raise Halt("不支持的交易时段")
+    return sdk.Session.ETH if mode == "ETH" else sdk.Session.RTH
+
+
+def history_pages(quote, sdk, symbol, start, end, sleep, mode="RTH"):
     key = None
     seen = set()
     rows = []
@@ -158,7 +169,7 @@ def history_pages(quote, sdk, symbol, start, end, sleep):
         for attempt in range(2):
             ret, data, following = quote.request_history_kline(
                 symbol, start=start, end=end, ktype=sdk.KLType.K_5M,
-                autype=sdk.AuType.NONE, session=sdk.Session.RTH,
+                autype=sdk.AuType.NONE, session=sdk_session(sdk, mode),
                 max_count=1000, page_req_key=key,
             )
             if ret == sdk.RET_OK:
@@ -187,10 +198,10 @@ def history_pages(quote, sdk, symbol, start, end, sleep):
     return {"rows": rows, "resets": resets.tolist()}
 
 
-def download(symbol, port, start, end):
+def download(symbol, port, start, end, mode="RTH"):
     try:
         child = subprocess.run(
-            [sys.executable, "-m", __name__, symbol, str(port), str(start), str(end)],
+            [sys.executable, "-m", __name__, symbol, str(port), str(start), str(end), mode],
             capture_output=True, timeout=120, check=True,
         )
         result = json.loads(child.stdout)
@@ -219,7 +230,8 @@ def number(value):
 
 
 class Reader:
-    def __init__(self, sdk, quote, trade, account, symbol):
+    def __init__(self, sdk, quote, trade, account, symbol, mode="RTH"):
+        self.mode = mode
         self.sdk, self.quote, self._trade = sdk, quote, trade
         self.account, self.symbol = account, symbol
         self.events = Queue(maxsize=256)
@@ -261,8 +273,11 @@ class Reader:
 
         if self.quote.set_handler(Bars()) != sdk.RET_OK:
             raise Halt("无法注册行情回调")
-        checked(self.quote.subscribe([self.symbol], [sdk.SubType.K_5M, sdk.SubType.QUOTE],
-                                     session=sdk.Session.RTH), "订阅美股常规行情")
+        types = [sdk.SubType.K_5M, sdk.SubType.QUOTE]
+        if self.mode == "ETH":
+            types.append(sdk.SubType.TICKER)
+        checked(self.quote.subscribe([self.symbol], types, session=sdk_session(sdk, self.mode)),
+                f"订阅美股 {self.mode} 行情")
 
     def heartbeat(self, now):
         ret, state = self.quote.get_global_state()
@@ -278,12 +293,13 @@ class Reader:
         return state.get("market_us")
 
     def market(self, now):
-        if self.heartbeat(now) not in ("MORNING", "AFTERNOON"):
-            raise Halt("美股不在常规交易时段")
+        states = market_states(now, self.mode)
+        if self.heartbeat(now) not in states:
+            raise Halt(f"美股不在所选 {self.mode} 交易时段或状态与日历不符")
         market = checked(self.quote.get_market_state([self.symbol]), "标的市场状态")
         if (len(market) != 1 or market.iloc[0].code != self.symbol
-                or market.iloc[0].market_state not in ("MORNING", "AFTERNOON")):
-            raise Halt("无法确认标的处于常规交易时段")
+                or market.iloc[0].market_state not in states):
+            raise Halt("无法确认标的处于所选交易时段")
         rights = checked(self.quote.get_user_info(
             info_field=[self.sdk.UserInfoField.QOTRIGHT]), "行情权限")
         if rights.get("us_qot_right") not in ("LV1", "LV2", "LV3"):
@@ -294,7 +310,16 @@ class Reader:
         row = frame.iloc[0]
         if row.code != self.symbol or row.suspension or row.sec_status != "NORMAL":
             raise Halt("标的状态异常")
-        stamp = datetime.fromisoformat(f"{row.data_date}T{row.data_time}").replace(tzinfo=NY)
+        if states == REGULAR:
+            stamp = datetime.fromisoformat(f"{row.data_date}T{row.data_time}").replace(tzinfo=NY)
+        else:
+            # During extended trading the regular quote timestamp can be yesterday's close.
+            ticks = checked(self.quote.get_rt_ticker(self.symbol, num=1), "盘前盘后逐笔")
+            if len(ticks) != 1 or ticks.iloc[0].code != self.symbol or number(ticks.iloc[0].price) <= 0:
+                raise Halt("盘前盘后逐笔数据缺失")
+            stamp = datetime.fromisoformat(ticks.iloc[0].time).replace(tzinfo=NY)
+        if market_states(stamp, self.mode) != states:
+            raise Halt("行情时间不属于当前交易时段")
         if not -2 <= (now - stamp).total_seconds() <= 30:
             raise Halt("报价延迟或时间异常")
         return number(row.price_spread)
@@ -304,7 +329,7 @@ class Reader:
         def pause(_):
             raise Halt("行情请求限频，暂停新单")
         try:
-            return history_pages(self.quote, self.sdk, self.symbol, str(start), str(end), pause)
+            return history_pages(self.quote, self.sdk, self.symbol, str(start), str(end), pause, self.mode)
         except HistoryError as exc:
             raise Halt(str(exc)) from None
 
@@ -385,8 +410,8 @@ class SimGateway(Reader):
         table = checked(self._trade.place_order(
             code=self.symbol, trd_side=sdk.TrdSide.BUY if side == "BUY" else sdk.TrdSide.SELL,
             qty=1, price=float(price), order_type=sdk.OrderType.NORMAL, adjust_limit=0,
-            time_in_force=sdk.TimeInForce.DAY, session=sdk.Session.RTH,
-            fill_outside_rth=False, remark=tag, **self.scope), "模拟提交，结果待核实")
+            time_in_force=sdk.TimeInForce.DAY, session=sdk_session(sdk, self.mode),
+            fill_outside_rth=self.mode == "ETH", remark=tag, **self.scope), "模拟提交，结果待核实")
         if len(table) != 1:
             raise Halt("模拟订单返回不唯一")
         oid = table.iloc[0].order_id
@@ -413,7 +438,7 @@ if __name__ == "__main__":
         else:
             try:
                 with closing(futu.OpenQuoteContext(host=HOST, port=port)) as quote:
-                    output = history_pages(quote, futu, symbol, *sys.argv[3:], time.sleep)
+                    output = history_pages(quote, futu, symbol, *sys.argv[3:5], time.sleep, sys.argv[5])
             except HistoryError as exc:
                 output = {"error": str(exc)}
     print(json.dumps(output))

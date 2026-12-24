@@ -38,6 +38,24 @@ uv run python -m futu_quant_bot doctor --symbol US.AAPL
 
 参考富途官方[环境搭建](https://openapi.futunn.com/futu-api-doc/quick/env.html)、[示例](https://openapi.futunn.com/futu-api-doc/quick/demo.html)、[行情权限](https://openapi.futunn.com/futu-api-doc/intro/authority.html)、[快照](https://openapi.futunn.com/futu-api-doc/quote/get-market-snapshot.html)和[账户列表](https://openapi.futunn.com/futu-api-doc/trade/get-acc-list.html)。
 
+## 选择交易时段
+
+`fetch`、`replay`、`observe` 和 `paper` 都接受 `--session RTH` 或 `--session ETH`。默认保留 RTH。下表使用美东时间，按交易所日历处理夏令时、休市日与提前收市。
+
+| 模式 | 普通交易日 | 半日市 | 五分钟线数量（普通 / 半日） |
+| --- | --- | --- | --- |
+| RTH 盘中 | 09:30–16:00 | 09:30–13:00 | 78 / 42 |
+| ETH 盘前、盘中、盘后 | 04:00–20:00 | 04:00–17:00 | 192 / 156 |
+
+ETH 不含夜盘。均线在所选时段内连续计算，盘前转盘中、盘中转盘后不重置。两种模式的行情缓存独立，下载与回放要选择相同模式。模拟仓位、进程锁、订单去重和每日 10 笔上限由同一账户共享，切换模式不会清空它们。盘前盘后使用最近逐笔成交时间校验时效，超过 30 秒、行情缺口或市场状态不符时禁止新单。盘前盘后成交稀疏时，触价成交模型可能高估成交机会。
+
+```bash
+uv run python -m futu_quant_bot fetch --symbol US.AAPL --session ETH --start 2025-07-03 --end 2025-07-03
+uv run python -m futu_quant_bot replay --symbol US.AAPL --session ETH --start 2025-07-03 --end 2025-07-03
+```
+
+参考富途[交易时间](https://www.futuhk.com/cn/hant/support/topic2_135)、[逐笔成交](https://openapi.futunn.com/futu-api-doc/quote/get-ticker.html)与[模拟交易时段限制](https://openapi.futunn.com/futu-api-doc/qa/trade.html)。
+
 ## 下载和离线回放
 
 在项目根目录执行。只有第一条需要登录 OpenD，可能占用历史行情标的额度。后两条可在同步依赖后离线运行。将 RUN_ID 替换为回放输出的标识。
@@ -48,7 +66,7 @@ uv run python -m futu_quant_bot replay --symbol US.AAPL --start 2025-06-02 --end
 uv run python -m futu_quant_bot report --run-id RUN_ID --details
 ```
 
-- 日期按美东计算，含首尾，选取已结束的交易日。使用 exchange-calendars 的 XNYS 日历，包含节假日及提前收市。单标的常规时段、5 分钟、不复权。已用 OpenD 10.14.7408 核对示例周 390 根，美东时间 09:35 表示 09:30–09:35 的收盘。SQLite 存储 UTC 窗口和运行记录，路径为 `data/bot.sqlite3`。
+- 日期按美东计算，含首尾，选取已结束的交易日。使用 exchange-calendars 的 XNYS 日历，包含节假日及提前收市。单标的、默认常规时段、5 分钟、不复权。已用 OpenD 10.14.7408 核对示例周 390 根，美东时间 09:35 表示 09:30–09:35 的收盘。SQLite 存储 UTC 窗口和运行记录，路径为 `data/bot.sqlite3`。
 - 历史请求每页最多 1000 条，限频时等待 31 秒再试一次。缺失、冲突、超时均不覆盖原缓存。回放要求区间完整，缺口不会通过插值补齐。遇拆合股等股本变化会重置均线，若持仓跨越该事件则中止并提示分段。未计现金分红。
 - 每次从 10000 美元空仓开始。前 20 根预热，5/20 均线跨日连续，每笔 1 股，日提交上限 10。假设限价步长为 0.01 美元，收盘价不对齐时记录 `invalid_tick`，不自动舍入。日末没有下一根可撮合时记录 `no_next_window`。次根触价按限价全部成交，否则撤销。每次成交扣固定美元费用，默认 0。忽略排队、深度和部分成交，模型偏乐观。
 - 报告以最后收盘价估值，最大回撤按每根收盘权益相对历史峰值计算。相同数据摘要和配置可对比运行结果，运行 ID 每次独立。移除 `--details` 可只看汇总。
@@ -65,6 +83,8 @@ echo
 export FUTU_SIM_ACC_ID
 uv run python -m futu_quant_bot observe --symbol US.AAPL --once
 uv run python -m futu_quant_bot observe --symbol US.AAPL
+# 如需同时观察盘前和盘后，改用下面这条命令
+uv run python -m futu_quant_bot observe --symbol US.AAPL --session ETH
 ```
 
 观察器只查询账户。SDK 回调将窗口通知入队，消费循环用下一窗口的推送确认前一根结束，再读取前一交易日及当天已收盘的不复权历史线校验完整性并预热。每根最多决策一次，启动前、断线期间、超过 30 秒及收盘后的窗口不追单。连接变化自动重建，最多重试 3 次。日志使用本地 SQLite，可用 `report --run-id RUN_ID --details` 查看。观察不会生成虚构成交。
@@ -77,11 +97,13 @@ uv run python -m futu_quant_bot observe --symbol US.AAPL
 uv run python -m futu_quant_bot paper --symbol US.AAPL --enable-paper-orders
 ```
 
-- 该命令持续运行，只有在美股常规时段，出现新的 5/20 均线交叉且检查通过后才下单。首版白名单只有 US.AAPL。每单 1 股，只做多，最多持有 1 股，最多 1 笔挂单，每个美东交易日最多 10 笔意图。提交结果未知也计入当日额度。可用现金、可卖量、交易状态、报价时效、价格步长和本地账本都要通过检查。
+如需允许模拟单在盘前和盘后成交，在上述命令追加 `--session ETH`，仅支持富途允许扩展交易的美股股票模拟账户。
+
+- 该命令持续运行，只有在所选美股交易时段内，出现新的 5/20 均线交叉且检查通过后才下单。首版白名单只有 US.AAPL。每单 1 股，只做多，最多持有 1 股，最多 1 笔挂单，每个美东交易日最多 10 笔意图。提交结果未知也计入当日额度。可用现金、可卖量、交易状态、报价时效、价格步长和本地账本都要通过检查。
 - 委托为模拟环境的 DAY 限价单，使用信号收盘价，报价步长必须为 0.01 美元，价格不对齐则拒绝。到下一窗口结束仍未完成时请求撤余单。Ctrl-C 会停止新单并尝试撤销和确认本程序的未结订单，不自动卖出已有持仓。
 - 进程锁和订单账本保存在项目的 `data/` 中。不要跨副本运行同一账户，不要删除账本规避风控。程序在提交前持久化唯一意图，推送仅触发指定模拟账户的重新查询，按累计成交量和均价更新。重启时核对当前委托、历史订单和持仓，不自动重发状态不明的订单。发现外部订单、持仓差异、撤单未确认或账本冲突时，先在富途 App 核对，不要反复启动。
 - 终端会显示 run_id。用 `uv run python -m futu_quant_bot report --run-id RUN_ID --details` 对照 App 中的订单尾号、成交、撤单及持仓。报告基于已确认成交，估值取最后一次决策的收盘价，费用未知。采样回撤用可用现金和该标的市值计算，会受到冻结资金影响。
-- 已通过假网关测试。首次接入实际模拟账户时，需要在常规交易时段验证推送与成交结果。账户 ID 只在本机设置，完成后可运行 `unset FUTU_SIM_ACC_ID`。
+- 已通过假网关测试。首次接入实际模拟账户时，需要在所选交易时段验证推送与成交结果。账户 ID 只在本机设置，完成后可运行 `unset FUTU_SIM_ACC_ID`。
 
 SDK 参考 [订阅](https://openapi.futunn.com/futu-api-doc/quote/sub.html)、[模拟交易](https://openapi.futunn.com/futu-api-doc/qa/trade.html)、[下单](https://openapi.futunn.com/futu-api-doc/trade/place-order.html)、[改单撤单](https://openapi.futunn.com/futu-api-doc/trade/modify-order.html)、[订单查询](https://openapi.futunn.com/futu-api-doc/trade/get-order-list.html) 和 [历史订单](https://openapi.futunn.com/futu-api-doc/trade/get-history-order-list.html)。
 

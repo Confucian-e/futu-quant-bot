@@ -7,6 +7,7 @@ from . import bars, store
 from .replay import INITIAL, simulate
 from .risk import TICK
 from .report import report
+from .sessions import series_key
 
 
 def current_time():
@@ -34,28 +35,29 @@ def run(args, parser):
                 report(db, args.run_id, args.details)
                 return 0
             now = current_time()
-            expected = bars.windows(start, end, now)
+            key = series_key(args.session)
+            expected = bars.windows(start, end, now, args.session)
             if args.command == "fetch":
                 from .adapters.futu import download
 
-                data = download(args.symbol, args.port, start, end)
+                data = download(args.symbol, args.port, start, end, args.session)
                 series = bars.normalize(data["rows"], data["resets"], expected, now)
                 if not series:
                     raise ValueError("没有已收盘行情，请检查请求范围")
                 gaps, detail = bars.coverage(series, expected)
-                print(f"{args.symbol} {start} 至 {end} 美东  {detail}")
+                print(f"{args.symbol} {args.session} {start} 至 {end} 美东  {detail}")
                 if gaps:
                     print("下载不完整，保留原缓存，请重试或缩短范围")
                     return 1
-                store.replace_bars(db, args.symbol, series, expected)
+                store.replace_bars(db, args.symbol, series, expected, key)
                 return 0
-            series = store.load_bars(db, args.symbol, expected)
+            series = store.load_bars(db, args.symbol, expected, key)
             gaps, detail = bars.coverage(series, expected)
             if gaps or [b.end for b in series] != expected:
                 raise ValueError(f"行情不完整，{detail}，请先 fetch")
             result = simulate(series, fee)
             config = dict(symbol=args.symbol, start=str(start), end=str(end), fee=str(fee),
-                          initial=str(INITIAL), tick=str(TICK), strategy="SMA5/20-v1", series=store.SERIES)
+                          initial=str(INITIAL), tick=str(TICK), strategy="SMA5/20-v1", series=key)
             report(db, store.save_run(db, config, series, result))
             return 0
     except (sqlite3.Error, OSError):

@@ -7,8 +7,9 @@ from pathlib import Path
 from uuid import uuid4
 
 from .domain import STEP, Bar
+from .sessions import series_key
 
-SERIES = "5m/RTH/NONE"
+SERIES = series_key("RTH")
 
 
 def connect(path=Path("data/bot.sqlite3")):
@@ -51,18 +52,18 @@ def records(bars):
                str(b.high), str(b.low), str(b.close), str(b.volume), int(b.reset))
 
 
-def replace_bars(db, symbol, bars, expected):
+def replace_bars(db, symbol, bars, expected, series=SERIES):
     with db:
         db.execute("DELETE FROM bars WHERE symbol=? AND series=? AND end BETWEEN ? AND ?",
-                   (symbol, SERIES, expected[0].isoformat(), expected[-1].isoformat()))
+                   (symbol, series, expected[0].isoformat(), expected[-1].isoformat()))
         db.executemany("INSERT INTO bars(symbol,series,start,end,open,high,low,close,volume,reset) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                       ((symbol, SERIES, *row) for row in records(bars)))
+                       ((symbol, series, *row) for row in records(bars)))
 
 
-def load_bars(db, symbol, expected):
+def load_bars(db, symbol, expected, series=SERIES):
     data = db.execute("""SELECT end, open, high, low, close, volume, reset FROM bars
         WHERE symbol=? AND series=? AND end BETWEEN ? AND ? ORDER BY end""",
-        (symbol, SERIES, expected[0].isoformat(), expected[-1].isoformat()))
+        (symbol, series, expected[0].isoformat(), expected[-1].isoformat()))
     return [Bar(datetime.fromisoformat(end), Decimal(o), Decimal(h), Decimal(l),
                 Decimal(c), Decimal(volume), bool(reset)) for end,o,h,l,c,volume,reset in data]
 

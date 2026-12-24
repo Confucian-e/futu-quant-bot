@@ -22,7 +22,7 @@ def report(db, run_id, details=False):
     print(f"假设价格步长 {cfg.get('tick', '0.01')} USD，不对齐则拒绝。"
           f"未触价撤单 {s['submitted'] - s['filled'] - s['open_orders']}")
     print(f"初始 {cfg['initial']} USD，空仓，每次成交费用 {cfg['fee']} USD。"
-          "常规时段不复权，次根触价按限价全部成交，忽略排队、深度和部分成交，结果可能偏乐观。")
+          "不复权，次根触价按限价全部成交，忽略排队、深度和部分成交，结果可能偏乐观。")
 
     if details:
         print("信号时间 UTC | 信号 | 目标股数 | 动作 | 限价 | 最终状态 | 状态时间 UTC")
@@ -39,7 +39,7 @@ def report(db, run_id, details=False):
 
 
 def online_report(db, run_id, cfg, details):
-    print(cfg['mode'], cfg['symbol'], cfg['strategy'], cfg['started'])
+    print(cfg['mode'], cfg['symbol'], cfg['strategy'], cfg.get('series','5m/RTH/NONE'), cfg['started'])
     rows = db.execute('''SELECT d.stamp,d.signal,d.target,d.action,i.price,p.quantity
         FROM decisions d JOIN inputs i USING(run_id,stamp)
         JOIN positions p USING(run_id,stamp) WHERE d.run_id=? ORDER BY d.stamp''',

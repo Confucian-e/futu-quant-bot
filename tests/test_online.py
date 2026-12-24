@@ -21,7 +21,7 @@ def feed(tmp_path, monkeypatch):
     bars = series(101, 102)
     db = store.connect(tmp_path/"bot.db")
     db.execute("CREATE TABLE inputs(run_id,stamp,digest,price,warmup)")
-    gateway = Mock(lost=Event(), symbol="US.AAPL")
+    gateway = Mock(lost=Event(), mode="RTH", symbol="US.AAPL")
     gateway.orders.return_value = []
     gateway.balance.return_value = ZERO
     gateway.market.return_value = D("0.01")
@@ -79,7 +79,7 @@ def test_online_calendar_and_fractional_volume(tmp_path):
     times = windows(previous,end.date(),end+STEP)
     rows = [[t.astimezone(NY).strftime("%Y-%m-%d %H:%M:%S"),100,101,99,100,1.234567]
             for t in times]
-    g = Mock()
+    g = Mock(mode="RTH")
     g.history.return_value = dict(rows=rows,resets=[])
     bars = engine.recent(g,end)
     assert bars[-1].volume == D("1.234567")
