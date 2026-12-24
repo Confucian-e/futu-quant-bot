@@ -10,6 +10,14 @@ from contextlib import closing, redirect_stdout
 from dataclasses import asdict, dataclass
 from datetime import datetime
 
+# Online sessions import the SDK only after CLI checks.
+from decimal import Decimal, InvalidOperation
+from queue import Full, Queue
+from threading import Event
+
+from ..domain import Balance, Halt, NY
+
+
 HOST = "127.0.0.1"
 
 
@@ -65,7 +73,11 @@ def account_count(sdk, port, target):
         ret, data = trade.get_acc_list()
         if ret != sdk.RET_OK:
             return None
-        return sum(
+        return matches(sdk, data, target)
+
+
+def matches(sdk, data, target):
+    return sum(
             1 for row in data.to_dict("records")
             if row["trd_env"] == sdk.TrdEnv.SIMULATE
             and row["sim_acc_type"] == sdk.SimAccType.STOCK_AND_OPTION
@@ -187,6 +199,144 @@ def download(symbol, port, start, end):
     if "error" in result:
         raise ValueError(result["error"])
     return result
+
+
+def checked(response, label):
+    ret, data = response
+    if ret != 0:
+        raise Halt(f"{label}失败，请核对 OpenD 连接、权限与限频")
+    return data
+
+
+def number(value):
+    try:
+        result = Decimal(str(value))
+    except InvalidOperation:
+        raise Halt("账户或行情数值未知") from None
+    if not result.is_finite():
+        raise Halt("账户或行情数值未知")
+    return result
+
+
+class Reader:
+    def __init__(self, sdk, quote, trade, account, symbol):
+        self.sdk, self.quote, self._trade = sdk, quote, trade
+        self.account, self.symbol = account, symbol
+        self.events = Queue(maxsize=256)
+        self.lost = Event()
+        self.connection = self.connection_ids()
+
+    def connection_ids(self):
+        return self.quote.get_sync_conn_id(), self._trade.get_sync_conn_id()
+
+    @property
+    def scope(self):
+        return dict(trd_env=self.sdk.TrdEnv.SIMULATE, acc_id=self.account)
+
+    def verify(self):
+        accounts = checked(self._trade.get_acc_list(), "账户校验")
+        if matches(self.sdk, accounts, str(self.account)) != 1:
+            raise Halt("指定账户未唯一匹配可用美股股票模拟账户，请检查 FUTU_SIM_ACC_ID")
+
+    def emit(self, event):
+        try:
+            self.events.put_nowait(event)
+        except Full:
+            self.lost.set()
+
+    def subscribe(self):
+        sdk = self.sdk
+        owner = self
+
+        class Bars(sdk.CurKlineHandlerBase):
+            def on_recv_rsp(self, rsp):
+                ret, data = super().on_recv_rsp(rsp)
+                if ret != sdk.RET_OK:
+                    owner.lost.set()
+                else:
+                    for row in data.itertuples():
+                        if row.code == owner.symbol and row.k_type == sdk.KLType.K_5M:
+                            owner.emit(("bar", row.time_key))
+                return ret, data
+
+        if self.quote.set_handler(Bars()) != sdk.RET_OK:
+            raise Halt("无法注册行情回调")
+        checked(self.quote.subscribe([self.symbol], [sdk.SubType.K_5M, sdk.SubType.QUOTE],
+                                     session=sdk.Session.RTH), "订阅美股常规行情")
+
+    def heartbeat(self, now):
+        state = checked(self.quote.get_global_state(), "网关状态")
+        if (login(state.get("qot_logined")) != "已登录"
+                or login(state.get("trd_logined")) != "已登录"
+                or self.connection_ids() != self.connection or not all(self.connection)
+                or self.lost.is_set()):
+            raise Halt("连接变化、未登录或队列异常，暂停并重新预热")
+        if abs(number(state.get("timestamp")) - Decimal(str(now.timestamp()))) > 5:
+            raise Halt("本机与网关时钟偏差过大")
+        return state.get("market_us")
+
+    def market(self, now):
+        if self.heartbeat(now) not in ("MORNING", "AFTERNOON"):
+            raise Halt("美股不在常规交易时段")
+        rights = checked(self.quote.get_user_info(
+            info_field=[self.sdk.UserInfoField.QOTRIGHT]), "行情权限")
+        if rights.get("us_qot_right") not in ("LV1", "LV2", "LV3"):
+            raise Halt("无法确认美股实时行情权限")
+        frame = checked(self.quote.get_stock_quote([self.symbol]), "最新报价")
+        if len(frame) != 1:
+            raise Halt("报价缺失")
+        row = frame.iloc[0]
+        if row.code != self.symbol or row.suspension or row.sec_status != "NORMAL":
+            raise Halt("标的状态异常")
+        stamp = datetime.fromisoformat(f"{row.data_date}T{row.data_time}").replace(tzinfo=NY)
+        if not -2 <= (now - stamp).total_seconds() <= 30:
+            raise Halt("报价延迟或时间异常")
+        return number(row.price_spread)
+
+    def history(self, start, end):
+        # An online check must not sleep through the execution window on rate limit.
+        def pause(_):
+            raise Halt("行情请求限频，暂停新单")
+        try:
+            return history_pages(self.quote, self.sdk, self.symbol, str(start), str(end), pause)
+        except HistoryError as exc:
+            raise Halt(str(exc)) from None
+
+    def balance(self):
+        pos = checked(self._trade.position_list_query(
+            code=self.symbol, refresh_cache=True, **self.scope), "模拟持仓")
+        qty = sellable = Decimal(0)
+        if len(pos):
+            row = pos.iloc[0]
+            if len(pos) != 1 or row.code != self.symbol or row.position_side != "LONG":
+                raise Halt("存在未知方向或多条持仓")
+            qty, sellable = number(row.qty), number(row.can_sell_qty)
+        if not 0 <= sellable <= qty <= 1:
+            raise Halt("持仓或可卖数量越界")
+        funds = checked(self._trade.accinfo_query(
+            currency=self.sdk.Currency.USD, refresh_cache=True, **self.scope), "模拟资金")
+        if len(funds) != 1:
+            raise Halt("模拟资金未知")
+        row = funds.iloc[0]
+        if row.currency != self.sdk.Currency.USD:
+            raise Halt("无法确认美元资金")
+        cash = number(row.cash) - number(row.frozen_cash)
+        for key in ("us_cash", "usd_net_cash_power"):
+            if str(row.get(key)) not in ("N/A", "None", "nan"):
+                cash = min(cash, number(row[key]))
+        return Balance(qty, sellable, cash)
+
+    def orders(self, history=False, start=None, end=None):
+        if history:
+            response = self._trade.history_order_list_query(
+                code=self.symbol, start=str(start), end=str(end), **self.scope)
+        else:
+            response = self._trade.order_list_query(
+                code=self.symbol, refresh_cache=True, **self.scope)
+        rows = checked(response, "模拟订单查询").to_dict("records")
+        if any(row["code"] != self.symbol for row in rows):
+            raise Halt("订单查询标的不匹配")
+        return rows
 
 
 if __name__ == "__main__":

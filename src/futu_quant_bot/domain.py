@@ -14,7 +14,7 @@ class Bar:
     high: Decimal
     low: Decimal
     close: Decimal
-    volume: int
+    volume: Decimal
     reset: bool = False
 
     @property
@@ -27,3 +27,14 @@ class Bar:
                 or not all(p.is_finite() and p > 0 for p in prices)
                 or not self.low <= min(self.open, self.close) <= max(self.open, self.close) <= self.high):
             raise ValueError("K 线价格、时间或成交量非法，请重新下载")
+
+
+class Halt(Exception):
+    """Safe to show the operator. Never include raw SDK messages."""
+
+
+@dataclass(frozen=True)
+class Balance:
+    position: Decimal
+    sellable: Decimal
+    cash: Decimal

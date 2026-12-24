@@ -54,3 +54,14 @@ uv run python -m futu_quant_bot report --run-id RUN_ID --details
 - 报告以最后收盘价估值，最大回撤按每根收盘权益相对历史峰值计算。相同数据摘要和配置可对比运行结果，运行 ID 每次独立。移除 `--details` 可只看汇总。
 
 富途接口参考 [历史 K 线](https://openapi.futunn.com/futu-api-doc/quote/request-history-kline.html) 和 [复权因子](https://openapi.futunn.com/futu-api-doc/quote/get-rehab.html)。
+
+## M2 在线观察
+
+在运行命令的终端设置 `FUTU_SIM_ACC_ID` 为美股股票模拟账户的数字 ID。请勿将账户 ID 写入仓库。用 `--once` 验证账户、持仓、资金和订阅，省略它则持续观察，按 Ctrl-C 退出。
+
+```bash
+uv run python -m futu_quant_bot observe --symbol US.AAPL --once
+uv run python -m futu_quant_bot observe --symbol US.AAPL
+```
+
+观察器只查询账户。SDK 回调将窗口通知入队，消费循环用下一窗口的推送确认前一根结束，再读取前一交易日及当天已收盘的不复权历史线校验完整性并预热。每根最多决策一次，启动前、断线期间、超过 30 秒及收盘后的窗口不追单。连接变化自动重建，最多重试 3 次。日志使用本地 SQLite，可用 `report --run-id RUN_ID --details` 查看。观察不会生成虚构成交。

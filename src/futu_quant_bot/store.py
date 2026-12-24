@@ -17,7 +17,7 @@ def connect(path=Path("data/bot.sqlite3")):
     db.executescript("""
     CREATE TABLE IF NOT EXISTS bars(
         symbol TEXT, series TEXT, start TEXT, end TEXT, open TEXT, high TEXT,
-        low TEXT, close TEXT, volume INTEGER, reset INTEGER,
+        low TEXT, close TEXT, volume TEXT, reset INTEGER,
         PRIMARY KEY(symbol, series, end));
     CREATE TABLE IF NOT EXISTS runs(
         run_id TEXT PRIMARY KEY, config TEXT, digest TEXT, summary TEXT);
@@ -34,20 +34,28 @@ def connect(path=Path("data/bot.sqlite3")):
         run_id TEXT, stamp TEXT, quantity INTEGER, cash TEXT, equity TEXT,
         PRIMARY KEY(run_id, stamp));
     """)
+    # Older M1 caches held whole-share volumes in an INTEGER column.
+    if any(r[1:3] == ("volume", "INTEGER") for r in db.execute("PRAGMA table_info(bars)")):
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("ALTER TABLE bars RENAME COLUMN volume TO old_volume")
+            db.execute("ALTER TABLE bars ADD COLUMN volume TEXT")
+            db.execute("UPDATE bars SET volume=CAST(old_volume AS TEXT)")
+            db.execute("ALTER TABLE bars DROP COLUMN old_volume")
     return db
 
 
 def records(bars):
     for b in bars:
         yield ((b.end - STEP).isoformat(), b.end.isoformat(), str(b.open),
-               str(b.high), str(b.low), str(b.close), b.volume, int(b.reset))
+               str(b.high), str(b.low), str(b.close), str(b.volume), int(b.reset))
 
 
 def replace_bars(db, symbol, bars, expected):
     with db:
         db.execute("DELETE FROM bars WHERE symbol=? AND series=? AND end BETWEEN ? AND ?",
                    (symbol, SERIES, expected[0].isoformat(), expected[-1].isoformat()))
-        db.executemany("INSERT INTO bars VALUES(?,?,?,?,?,?,?,?,?,?)",
+        db.executemany("INSERT INTO bars(symbol,series,start,end,open,high,low,close,volume,reset) VALUES(?,?,?,?,?,?,?,?,?,?)",
                        ((symbol, SERIES, *row) for row in records(bars)))
 
 
@@ -56,7 +64,7 @@ def load_bars(db, symbol, expected):
         WHERE symbol=? AND series=? AND end BETWEEN ? AND ? ORDER BY end""",
         (symbol, SERIES, expected[0].isoformat(), expected[-1].isoformat()))
     return [Bar(datetime.fromisoformat(end), Decimal(o), Decimal(h), Decimal(l),
-                Decimal(c), volume, bool(reset)) for end,o,h,l,c,volume,reset in data]
+                Decimal(c), Decimal(volume), bool(reset)) for end,o,h,l,c,volume,reset in data]
 
 
 def save_run(db, config, bars, replay):

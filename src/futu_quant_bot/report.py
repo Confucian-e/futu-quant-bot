@@ -8,6 +8,9 @@ def report(db, run_id, details=False):
     config, digest, summary = row
     cfg, s = json.loads(config), json.loads(summary)
     print(f"run_id  {run_id}")
+    if "mode" in cfg:
+        online_report(db, run_id, cfg, details)
+        return
     print(f"{cfg['symbol']} {cfg['start']} 至 {cfg['end']} 美东  {cfg['strategy']}  {cfg['series']}")
     print(f"数据摘要  {digest}")
     print("窗口结束 {first} 至 {last}  共 {bars} 根  缺口 {gaps}".format(**s))
@@ -32,3 +35,18 @@ def report(db, run_id, details=False):
             ORDER BY d.stamp""", (run_id,))
         for row in rows:
             print(" | ".join("-" if field is None else str(field) for field in row))
+
+
+def online_report(db, run_id, cfg, details):
+    print(cfg['mode'], cfg['symbol'], cfg['strategy'], cfg['started'])
+    rows = db.execute('''SELECT d.stamp,d.signal,d.target,d.action,i.price,p.quantity
+        FROM decisions d JOIN inputs i USING(run_id,stamp)
+        JOIN positions p USING(run_id,stamp) WHERE d.run_id=? ORDER BY d.stamp''',
+        (run_id,)).fetchall()
+    print("决策", len(rows), "信号", sum(r[1].startswith("cross") for r in rows))
+    if rows:
+        print("覆盖", rows[0][0], "至", rows[-1][0], "最近持仓", rows[-1][-1])
+    if details:
+        for row in rows:
+            print(*row)
+    print("仅观察，未提交订单，不计算模拟收益")

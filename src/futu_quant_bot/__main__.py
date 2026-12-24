@@ -26,6 +26,10 @@ def main(argv=None):
     report = commands.add_parser("report", help="查看离线报告", allow_abbrev=False)
     report.add_argument("--run-id", required=True)
     report.add_argument("--details", action="store_true", help="列出信号、拒绝和订单结果")
+    observe = commands.add_parser("observe", help="只读观察模拟账户", allow_abbrev=False)
+    observe.add_argument("--symbol", required=True)
+    observe.add_argument("--port", type=int, default=11111)
+    observe.add_argument("--once", action="store_true", help="检查账户和订阅后退出")
     args = parser.parse_args(argv)
     if not args.command:
         parser.print_help()
@@ -34,6 +38,20 @@ def main(argv=None):
         parser.error("端口范围为 1–65535")
     if hasattr(args, "symbol") and not re.fullmatch(r"US\.[A-Z]{1,6}(?:[.-][A-Z])?", args.symbol):
         parser.error("请使用美股代码，例如 US.AAPL")
+    if args.command == "observe":
+        account = os.getenv("FUTU_SIM_ACC_ID", "")
+        if not re.fullmatch("[1-9][0-9]{0,19}", account) or int(account) >= 2**64:
+            parser.error("请在本机设置有效的 FUTU_SIM_ACC_ID")
+        from .engine import run
+        from .domain import Halt
+
+        try:
+            return run(args, int(account))
+        except Halt as exc:
+            print(exc)
+        except Exception as exc:
+            print(f"在线检查失败（{type(exc).__name__}），请核对网关、数据和本地数据库")
+        return 1
     if args.command != "doctor":
         from .commands import run
 

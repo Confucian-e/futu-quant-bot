@@ -4,7 +4,8 @@ from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 
 from . import bars, store
-from .replay import INITIAL, TICK, simulate
+from .replay import INITIAL, simulate
+from .risk import TICK
 from .report import report
 
 

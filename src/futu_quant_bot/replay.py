@@ -2,10 +2,11 @@ from collections import Counter
 from dataclasses import dataclass
 from decimal import Decimal
 
+from .risk import action_for
 from .strategy import MovingAverage
 
 INITIAL = Decimal("10000")
-TICK = Decimal("0.01")
+
 
 
 @dataclass
@@ -56,23 +57,15 @@ def simulate(bars, fee):
 
         target, signal = strategy.update(bar.close, position)
         reasons[signal] += 1
-        action = "none"
-        if target != position:
-            if i + 1 == len(bars) or bars[i+1].day != bar.day:
-                action = "no_next_window"
-            elif daily >= 10:
-                action = "daily_limit"
-            elif target and cash < bar.close + fee:
-                action = "cash"
-            elif bar.close % TICK:
-                action = "invalid_tick"
-            else:
-                daily += 1
-                action = "BUY" if target else "SELL"
-                oid = len(orders) + 1
-                pending = oid, action, bar.close
-                orders.append((oid, stamp, action, str(bar.close)))
-                events.append((oid, stamp, "accepted"))
+        action = action_for(target, position, position, cash, bar.close, daily,
+                            next_window=i+1 < len(bars) and bars[i+1].day == bar.day, fee=fee)
+        if action in ("BUY", "SELL"):
+            daily += 1
+            oid = len(orders) + 1
+            pending = oid, action, bar.close
+            orders.append((oid, stamp, action, str(bar.close)))
+            events.append((oid, stamp, "accepted"))
+        if action != "none":
             reasons[action] += 1
         decisions.append((stamp, signal, target, action))
         equity = cash + position * bar.close

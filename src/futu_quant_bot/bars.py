@@ -37,9 +37,9 @@ def normalize(rows, resets, expected, now):
         if end not in allowed:
             raise ValueError(f"非预期 K 线窗口 {stamp}，请检查数据源和时区")
         volume = Decimal(str(row[5]))
-        if not volume.is_finite() or volume != volume.to_integral_value():
+        if not volume.is_finite() or volume < 0:
             raise ValueError("成交量非法")
-        bar = Bar(end, *(Decimal(str(x)) for x in row[1:5]), int(volume),
+        bar = Bar(end, *(Decimal(str(x)) for x in row[1:5]), volume,
                   stamp.date().isoformat() in resets and stamp.strftime("%H:%M") == "09:35")
         if unique.setdefault(end, bar) != bar:
             raise ValueError(f"重复窗口数据冲突 {stamp}，请重新下载")
