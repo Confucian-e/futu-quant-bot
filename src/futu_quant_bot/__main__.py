@@ -1,0 +1,69 @@
+import argparse
+import os
+import re
+from importlib.metadata import PackageNotFoundError, version
+
+from .adapters.futu import HOST, probe
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="futu_quant_bot")
+    doctor = parser.add_subparsers(dest="command").add_parser(
+        "doctor", help="只读检查本机 OpenD", allow_abbrev=False
+    )
+    doctor.add_argument("--symbol", required=True, help="美股代码，例如 US.AAPL")
+    doctor.add_argument("--port", type=int, default=11111, help="OpenD 端口，默认 11111")
+    args = parser.parse_args(argv)
+    if not args.command:
+        parser.print_help()
+        return 0
+    if not 1 <= args.port <= 65535:
+        doctor.error("端口范围为 1–65535")
+    if not re.fullmatch(r"US\.[A-Z]{1,6}(?:[.-][A-Z])?", args.symbol):
+        doctor.error("请使用美股代码，例如 US.AAPL")
+    target = os.getenv("FUTU_SIM_ACC_ID")
+    if target is not None and not re.fullmatch("[1-9][0-9]*", target):
+        doctor.error("FUTU_SIM_ACC_ID 必须为正整数，或取消设置以统计全部候选")
+
+    try:
+        print(f"SDK futu-api {version('futu-api')}")
+    except PackageNotFoundError:
+        print("缺少 futu-api，请运行 uv sync --locked")
+        return 1
+    result = probe(args.symbol, args.port)
+    print(f"OpenD {HOST}:{args.port}  {result.gateway}")
+    print(f"行情登录  {result.quote_login}    交易登录  {result.trade_login}")
+    print(f"美股时段  {result.market}")
+    print(f"美股行情权限  {result.rights}    实时订阅未验证")
+    snapshot = f"{result.timestamp} 美东" if result.timestamp else result.snapshot_error
+    print(f"{args.symbol} 快照时间  {snapshot}")
+    scope = "指定 ID" if target else "未指定 ID，统计全部候选"
+    count = result.matches if result.matches is not None else "未知"
+    print(f"可用美股模拟账户匹配数  {count}（{scope}）")
+    print("paper  不可进入（M0 只读）")
+
+    if result.error:
+        print(result.error)
+        return 1
+    issues = []
+    if result.quote_login != "已登录" or result.trade_login != "已登录":
+        issues.append("请检查 OpenD 行情和交易服务器登录状态")
+    if result.quote_login == "已登录":
+        if result.rights in ("未知", "NO", "BMP") or result.timestamp is None:
+            issues.append("请核对标的及美股 OpenAPI 行情权限，NO 无权限，BMP 不支持订阅")
+        if result.market == "未知":
+            issues.append("美股时段未知，请检查网关状态后重试")
+    if result.trade_login == "已登录":
+        if result.matches is None:
+            issues.append("账户查询失败，请检查 OpenD 交易连接及 SDK 版本")
+        elif result.matches == 0:
+            issues.append("无匹配账户，请检查美股股票模拟账户状态和 FUTU_SIM_ACC_ID")
+        elif result.matches > 1:
+            issues.append("匹配多个账户，请用 FUTU_SIM_ACC_ID 指定唯一账户")
+    for issue in issues:
+        print(issue)
+    return int(bool(issues))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
