@@ -1,0 +1,74 @@
+import hashlib
+import json
+import sqlite3
+from datetime import datetime
+from decimal import Decimal
+from pathlib import Path
+from uuid import uuid4
+
+from .domain import STEP, Bar
+
+SERIES = "5m/RTH/NONE"
+
+
+def connect(path=Path("data/bot.sqlite3")):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(path)
+    db.executescript("""
+    CREATE TABLE IF NOT EXISTS bars(
+        symbol TEXT, series TEXT, start TEXT, end TEXT, open TEXT, high TEXT,
+        low TEXT, close TEXT, volume INTEGER, reset INTEGER,
+        PRIMARY KEY(symbol, series, end));
+    CREATE TABLE IF NOT EXISTS runs(
+        run_id TEXT PRIMARY KEY, config TEXT, digest TEXT, summary TEXT);
+    CREATE TABLE IF NOT EXISTS decisions(
+        run_id TEXT, stamp TEXT, signal TEXT, target INTEGER, action TEXT,
+        PRIMARY KEY(run_id, stamp));
+    CREATE TABLE IF NOT EXISTS orders(
+        run_id TEXT, oid INTEGER, stamp TEXT, side TEXT, price TEXT,
+        PRIMARY KEY(run_id, oid));
+    CREATE TABLE IF NOT EXISTS order_events(
+        run_id TEXT, oid INTEGER, stamp TEXT, status TEXT,
+        PRIMARY KEY(run_id, oid, status));
+    CREATE TABLE IF NOT EXISTS positions(
+        run_id TEXT, stamp TEXT, quantity INTEGER, cash TEXT, equity TEXT,
+        PRIMARY KEY(run_id, stamp));
+    """)
+    return db
+
+
+def records(bars):
+    for b in bars:
+        yield ((b.end - STEP).isoformat(), b.end.isoformat(), str(b.open),
+               str(b.high), str(b.low), str(b.close), b.volume, int(b.reset))
+
+
+def replace_bars(db, symbol, bars, expected):
+    with db:
+        db.execute("DELETE FROM bars WHERE symbol=? AND series=? AND end BETWEEN ? AND ?",
+                   (symbol, SERIES, expected[0].isoformat(), expected[-1].isoformat()))
+        db.executemany("INSERT INTO bars VALUES(?,?,?,?,?,?,?,?,?,?)",
+                       ((symbol, SERIES, *row) for row in records(bars)))
+
+
+def load_bars(db, symbol, expected):
+    data = db.execute("""SELECT end, open, high, low, close, volume, reset FROM bars
+        WHERE symbol=? AND series=? AND end BETWEEN ? AND ? ORDER BY end""",
+        (symbol, SERIES, expected[0].isoformat(), expected[-1].isoformat()))
+    return [Bar(datetime.fromisoformat(end), Decimal(o), Decimal(h), Decimal(l),
+                Decimal(c), volume, bool(reset)) for end,o,h,l,c,volume,reset in data]
+
+
+def save_run(db, config, bars, replay):
+    run_id = uuid4().hex
+    digest = hashlib.sha256(json.dumps(list(records(bars))).encode()).hexdigest()
+    with db:
+        db.execute("INSERT INTO runs VALUES(?,?,?,?)",
+                   (run_id, json.dumps(config), digest, json.dumps(replay.summary)))
+        for table, rows in (("decisions", replay.decisions), ("orders", replay.orders),
+                            ("order_events", replay.events), ("positions", replay.positions)):
+            if rows:
+                placeholders = ",".join("?" for _ in range(len(rows[0])+1))
+                db.executemany(f"INSERT INTO {table} VALUES({placeholders})",
+                               ((run_id, *row) for row in rows))
+    return run_id

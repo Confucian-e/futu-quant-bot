@@ -1,0 +1,66 @@
+import sqlite3
+from contextlib import closing
+from datetime import UTC, date, datetime
+from decimal import Decimal, InvalidOperation
+
+from . import bars, store
+from .replay import INITIAL, TICK, simulate
+from .report import report
+
+
+def current_time():
+    return datetime.now(UTC)
+
+
+def run(args, parser):
+    if args.command != "report":
+        try:
+            start, end = date.fromisoformat(args.start), date.fromisoformat(args.end)
+            if start > end or str(start) != args.start or str(end) != args.end:
+                raise ValueError
+        except ValueError:
+            parser.error("日期格式为 YYYY-MM-DD，开始日不能晚于结束日")
+        if args.command == "replay":
+            try:
+                fee = Decimal(args.fee)
+                if not fee.is_finite() or fee < 0 or fee > INITIAL:
+                    raise ValueError
+            except (InvalidOperation, ValueError):
+                parser.error("费用必须是 0 至 10000 之间的美元金额")
+    try:
+        with closing(store.connect()) as db:
+            if args.command == "report":
+                report(db, args.run_id, args.details)
+                return 0
+            now = current_time()
+            expected = bars.windows(start, end, now)
+            if args.command == "fetch":
+                from .adapters.futu import download
+
+                data = download(args.symbol, args.port, start, end)
+                series = bars.normalize(data["rows"], data["resets"], expected, now)
+                if not series:
+                    raise ValueError("没有已收盘行情，请检查请求范围")
+                gaps, detail = bars.coverage(series, expected)
+                print(f"{args.symbol} {start} 至 {end} 美东  {detail}")
+                if gaps:
+                    print("下载不完整，保留原缓存，请重试或缩短范围")
+                    return 1
+                store.replace_bars(db, args.symbol, series, expected)
+                return 0
+            series = store.load_bars(db, args.symbol, expected)
+            gaps, detail = bars.coverage(series, expected)
+            if gaps or [b.end for b in series] != expected:
+                raise ValueError(f"行情不完整，{detail}，请先 fetch")
+            result = simulate(series, fee)
+            config = dict(symbol=args.symbol, start=str(start), end=str(end), fee=str(fee),
+                          initial=str(INITIAL), tick=str(TICK), strategy="SMA5/20-v1", series=store.SERIES)
+            report(db, store.save_run(db, config, series, result))
+            return 0
+    except (sqlite3.Error, OSError):
+        print("本地数据库读写失败，请检查 data 目录权限和磁盘空间")
+    except (InvalidOperation, OverflowError):
+        print("行情或金额格式异常，请核对数据")
+    except ValueError as exc:
+        print(exc)
+    return 1

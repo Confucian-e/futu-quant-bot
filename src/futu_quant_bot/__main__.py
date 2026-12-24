@@ -8,19 +8,36 @@ from .adapters.futu import HOST, probe
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="futu_quant_bot")
-    doctor = parser.add_subparsers(dest="command").add_parser(
+    commands = parser.add_subparsers(dest="command")
+    doctor = commands.add_parser(
         "doctor", help="只读检查本机 OpenD", allow_abbrev=False
     )
     doctor.add_argument("--symbol", required=True, help="美股代码，例如 US.AAPL")
     doctor.add_argument("--port", type=int, default=11111, help="OpenD 端口，默认 11111")
+    for name, help_text in (("fetch", "下载常规时段历史行情"), ("replay", "离线回放")):
+        sub = commands.add_parser(name, help=help_text, allow_abbrev=False)
+        sub.add_argument("--symbol", required=True)
+        sub.add_argument("--start", required=True)
+        sub.add_argument("--end", required=True)
+        if name == "fetch":
+            sub.add_argument("--port", type=int, default=11111)
+        else:
+            sub.add_argument("--fee", default="0", help="每次成交费用（美元）")
+    report = commands.add_parser("report", help="查看离线报告", allow_abbrev=False)
+    report.add_argument("--run-id", required=True)
+    report.add_argument("--details", action="store_true", help="列出信号、拒绝和订单结果")
     args = parser.parse_args(argv)
     if not args.command:
         parser.print_help()
         return 0
-    if not 1 <= args.port <= 65535:
-        doctor.error("端口范围为 1–65535")
-    if not re.fullmatch(r"US\.[A-Z]{1,6}(?:[.-][A-Z])?", args.symbol):
-        doctor.error("请使用美股代码，例如 US.AAPL")
+    if hasattr(args, "port") and not 1 <= args.port <= 65535:
+        parser.error("端口范围为 1–65535")
+    if hasattr(args, "symbol") and not re.fullmatch(r"US\.[A-Z]{1,6}(?:[.-][A-Z])?", args.symbol):
+        parser.error("请使用美股代码，例如 US.AAPL")
+    if args.command != "doctor":
+        from .commands import run
+
+        return run(args, parser)
     target = os.getenv("FUTU_SIM_ACC_ID")
     if target is not None and not re.fullmatch("[1-9][0-9]*", target):
         doctor.error("FUTU_SIM_ACC_ID 必须为正整数，或取消设置以统计全部候选")
@@ -40,7 +57,7 @@ def main(argv=None):
     scope = "指定 ID" if target else "未指定 ID，统计全部候选"
     count = result.matches if result.matches is not None else "未知"
     print(f"可用美股模拟账户匹配数  {count}（{scope}）")
-    print("paper  不可进入（M0 只读）")
+    print("paper  不可进入（仅支持只读检查和离线回放）")
 
     if result.error:
         print(result.error)

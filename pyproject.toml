@@ -3,6 +3,7 @@ name = "futu-quant-bot"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "exchange-calendars>=4.13.4",
     "futu-api>=10.14.7408",
 ]
 

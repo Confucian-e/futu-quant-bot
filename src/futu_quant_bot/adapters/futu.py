@@ -134,10 +134,75 @@ def probe(symbol, port):
         return Result(error="SDK 初始化或执行失败，请运行 uv sync --locked 并检查 SDK 日志目录权限")
 
 
+class HistoryError(ValueError):
+    pass
+
+
+def history_pages(quote, sdk, symbol, start, end, sleep):
+    key = None
+    seen = set()
+    rows = []
+    while True:
+        for attempt in range(2):
+            ret, data, following = quote.request_history_kline(
+                symbol, start=start, end=end, ktype=sdk.KLType.K_5M,
+                autype=sdk.AuType.NONE, session=sdk.Session.RTH,
+                max_count=1000, page_req_key=key,
+            )
+            if ret == sdk.RET_OK:
+                break
+            if attempt or not any(x in str(data).lower() for x in ("频", "頻", "frequen", "rate limit")):
+                raise HistoryError("历史行情请求失败，请核对标的、历史额度、权限和日期")
+            sleep(31)
+        for item in data.to_dict("records"):
+            if item["code"] != symbol:
+                raise HistoryError("历史行情标的不匹配")
+            rows.append([item[k] for k in ("time_key", "open", "high", "low", "close", "volume")])
+        if following is None:
+            break
+        if following in seen:
+            raise HistoryError("历史行情分页游标重复，请稍后重试")
+        seen.add(following)
+        key = following
+    if not rows:
+        raise HistoryError("未返回历史行情，请检查日期和权限")
+    ret, actions = quote.get_rehab(symbol)
+    if ret != sdk.RET_OK:
+        raise HistoryError("公司行动查询失败，请稍后重试")
+    changes = ["split_ratio", "per_share_div_ratio", "per_share_trans_ratio",
+               "allotment_ratio", "spin_off_ratio"]
+    resets = actions.loc[actions[changes].fillna(0).ne(0).any(axis=1), "ex_div_date"]
+    return {"rows": rows, "resets": resets.tolist()}
+
+
+def download(symbol, port, start, end):
+    try:
+        child = subprocess.run(
+            [sys.executable, "-m", __name__, symbol, str(port), str(start), str(end)],
+            capture_output=True, timeout=120, check=True,
+        )
+        result = json.loads(child.stdout)
+    except (subprocess.SubprocessError, OSError, ValueError):
+        raise ValueError("历史行情下载失败或超时，请先运行 doctor 检查 OpenD") from None
+    if "error" in result:
+        raise ValueError(result["error"])
+    return result
+
+
 if __name__ == "__main__":
+    import time
+
     logging.disable(logging.CRITICAL)
     with redirect_stdout(sys.stderr):
         import futu
 
-        report = inspect_gateway(futu, sys.argv[1], int(sys.argv[2]), os.getenv("FUTU_SIM_ACC_ID"))
-    print(json.dumps(asdict(report)))
+        symbol, port = sys.argv[1], int(sys.argv[2])
+        if len(sys.argv) == 3:
+            output = asdict(inspect_gateway(futu, symbol, port, os.getenv("FUTU_SIM_ACC_ID")))
+        else:
+            try:
+                with closing(futu.OpenQuoteContext(host=HOST, port=port)) as quote:
+                    output = history_pages(quote, futu, symbol, *sys.argv[3:], time.sleep)
+            except HistoryError as exc:
+                output = {"error": str(exc)}
+    print(json.dumps(output))
