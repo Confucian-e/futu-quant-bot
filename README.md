@@ -84,3 +84,7 @@ uv run python -m futu_quant_bot paper --symbol US.AAPL --enable-paper-orders
 - 已通过假网关测试。首次接入实际模拟账户时，需要在常规交易时段验证推送与成交结果。账户 ID 只在本机设置，完成后可运行 `unset FUTU_SIM_ACC_ID`。
 
 SDK 参考 [订阅](https://openapi.futunn.com/futu-api-doc/quote/sub.html)、[模拟交易](https://openapi.futunn.com/futu-api-doc/qa/trade.html)、[下单](https://openapi.futunn.com/futu-api-doc/trade/place-order.html)、[改单撤单](https://openapi.futunn.com/futu-api-doc/trade/modify-order.html)、[订单查询](https://openapi.futunn.com/futu-api-doc/trade/get-order-list.html) 和 [历史订单](https://openapi.futunn.com/futu-api-doc/trade/get-history-order-list.html)。
+
+### 模拟账户资金字段
+
+本机 OpenD 10.14.7408 联调中，指定 USD 查询时模拟账户的汇总币种仍可能返回 N/A。仅在冻结金额为零时使用明确标为美元的 `us_cash`，若有 `usd_net_cash_power` 则取两者较小值。汇总币种未知且有冻结资金、缺少美元现金等情况会暂停。字段定义见[富途账户资金文档](https://openapi.futunn.com/futu-api-doc/trade/get-funds.html)。

@@ -324,15 +324,22 @@ class Reader:
         if len(funds) != 1:
             raise Halt("模拟资金未知")
         row = funds.iloc[0]
-        if row.currency != self.sdk.Currency.USD:
-            raise Halt("无法确认美元资金")
         frozen = number(row.frozen_cash)
         if frozen < 0:
             raise Halt("冻结资金异常")
-        cash = number(row.cash) - frozen
-        for key in ("us_cash", "usd_net_cash_power"):
-            if str(row.get(key)) not in ("N/A", "None", "nan"):
-                cash = min(cash, number(row[key]))
+        if row.currency == "N/A" and frozen == 0:
+            # Some simulated accounts omit the aggregate currency. Only the
+            # per-currency USD balance is unambiguous when no funds are frozen.
+            cash = number(row.get("us_cash"))
+        elif row.currency == self.sdk.Currency.USD:
+            cash = number(row.cash)
+            if str(row.get("us_cash")) not in ("N/A", "None", "nan"):
+                cash = min(cash, number(row.us_cash))
+            cash -= frozen
+        else:
+            raise Halt("无法确认美元资金或冻结金额的币种")
+        if str(row.get("usd_net_cash_power")) not in ("N/A", "None", "nan"):
+            cash = min(cash, number(row.usd_net_cash_power))
         return Balance(qty, sellable, cash)
 
     def orders(self, history=False, start=None, end=None):

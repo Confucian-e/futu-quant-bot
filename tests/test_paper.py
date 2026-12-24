@@ -391,3 +391,28 @@ def test_quote_check_delayed_or_closed():
     state["timestamp"] -= 10
     with pytest.raises(Halt,match="时钟"):
         gateway.market(now)
+
+
+@pytest.mark.parametrize("currency,usd,frozen,power,expected", [
+    ("N/A", 150, 0, "N/A", 150),
+    ("N/A", 150, 0, 100, 100),
+    ("N/A", 0, 0, 100, 0),
+    ("N/A", "N/A", 0, 100, None),
+    ("N/A", 150, 10, 100, None),
+    ("HKD", 150, 0, 100, None),
+    ("USD", 150, 10, "N/A", 140),
+])
+def test_simulated_usd_cash(currency, usd, frozen, power, expected):
+    sdk = SimpleNamespace(TrdEnv=SimpleNamespace(SIMULATE="SIMULATE"),
+                          Currency=SimpleNamespace(USD="USD"))
+    trade = Mock()
+    trade.position_list_query.return_value = 0, pd.DataFrame()
+    trade.accinfo_query.return_value = 0, pd.DataFrame([dict(
+        currency=currency, cash=1000, frozen_cash=frozen, us_cash=usd,
+        usd_net_cash_power=power)])
+    gateway = SimGateway(sdk, Mock(), trade, 123, "US.AAPL")
+    if expected is None:
+        with pytest.raises(Halt):
+            gateway.balance()
+    else:
+        assert gateway.balance().cash == expected
