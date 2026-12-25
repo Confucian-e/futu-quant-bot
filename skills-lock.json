@@ -1,0 +1,96 @@
+{
+  "skills": {
+    "futu-comment-sentiment": {
+      "commit": "eec64ca7ee0960b8382851c6282ada83f058ad15",
+      "computedHash": "f7858b8e34e18f1790cde57355a563c29611a2278ce5d9cd13d8d7ac6c4745fe",
+      "skillPath": "skills/search-skills/futu-comment-sentiment/SKILL.md",
+      "source": "FutunnOpen/futu-agent-hub",
+      "sourceType": "github"
+    },
+    "futu-crypto": {
+      "commit": "eec64ca7ee0960b8382851c6282ada83f058ad15",
+      "computedHash": "71f7382b4062d854f7213828dc3915e64b6956df1529f65331ce22e58c59886f",
+      "skillPath": "skills/quote-trade-skills/futu-crypto/SKILL.md",
+      "source": "FutunnOpen/futu-agent-hub",
+      "sourceType": "github"
+    },
+    "futu-grid-strategy": {
+      "commit": "eec64ca7ee0960b8382851c6282ada83f058ad15",
+      "computedHash": "b781fab0b82653fd599d213df50bee931bf2045e51b9076d020c8f311f26a034",
+      "skillPath": "skills/strategy-skills/futu-grid-strategy/SKILL.md",
+      "source": "FutunnOpen/futu-agent-hub",
+      "sourceType": "github"
+    },
+    "futu-news-search": {
+      "commit": "eec64ca7ee0960b8382851c6282ada83f058ad15",
+      "computedHash": "cd930805f0ef164a7d51f903fb8bba53e09024b023b8e748b95bdc113f407841",
+      "skillPath": "skills/search-skills/futu-news-search/SKILL.md",
+      "source": "FutunnOpen/futu-agent-hub",
+      "sourceType": "github"
+    },
+    "futu-quote": {
+      "commit": "eec64ca7ee0960b8382851c6282ada83f058ad15",
+      "computedHash": "17f9c1b8d9b56651aa63b39856fcb82b8d554b5c7b94378149a620cb8e6331ec",
+      "skillPath": "skills/quote-trade-skills/futu-quote/SKILL.md",
+      "source": "FutunnOpen/futu-agent-hub",
+      "sourceType": "github"
+    },
+    "futu-sim-trading": {
+      "commit": "eec64ca7ee0960b8382851c6282ada83f058ad15",
+      "computedHash": "7ab2c20a8033ba40cd4c9ba276203a48bd434158ee3c39d9fb566b3a7a921a80",
+      "skillPath": "skills/quote-trade-skills/futu-sim-trading/SKILL.md",
+      "source": "FutunnOpen/futu-agent-hub",
+      "sourceType": "github"
+    },
+    "futu-stock-digest": {
+      "commit": "eec64ca7ee0960b8382851c6282ada83f058ad15",
+      "computedHash": "525eae6097898eb84d259a8d9e65f0152f0dc674156cbb0227cd72c8027305f5",
+      "skillPath": "skills/search-skills/futu-stock-digest/SKILL.md",
+      "source": "FutunnOpen/futu-agent-hub",
+      "sourceType": "github"
+    },
+    "futu-trading": {
+      "commit": "eec64ca7ee0960b8382851c6282ada83f058ad15",
+      "computedHash": "87df4bee3db14258a3bc34777d07a7d466808d0dcbc98930ec3f7beb9149e9d6",
+      "skillPath": "skills/quote-trade-skills/futu-trading/SKILL.md",
+      "source": "FutunnOpen/futu-agent-hub",
+      "sourceType": "github"
+    },
+    "futu-unusual-capital-flows": {
+      "commit": "eec64ca7ee0960b8382851c6282ada83f058ad15",
+      "computedHash": "deee499d0a56a26f9f817143acced447d8352cede7cdb266e18fb8e002f71279",
+      "skillPath": "skills/unusual-skills/futu-unusual-capital-flows/SKILL.md",
+      "source": "FutunnOpen/futu-agent-hub",
+      "sourceType": "github"
+    },
+    "futu-unusual-derivatives-activity": {
+      "commit": "eec64ca7ee0960b8382851c6282ada83f058ad15",
+      "computedHash": "6dd83b1202a082de7dc1ade0e7964f675633e88f306f35e204a0d0ce1783913d",
+      "skillPath": "skills/unusual-skills/futu-unusual-derivatives-activity/SKILL.md",
+      "source": "FutunnOpen/futu-agent-hub",
+      "sourceType": "github"
+    },
+    "futu-unusual-technical-signal-alerts": {
+      "commit": "eec64ca7ee0960b8382851c6282ada83f058ad15",
+      "computedHash": "2fcee24357e446d2d81a5276427b5c0e0ba8ef749cbb11d898c4ff8868b2c2ee",
+      "skillPath": "skills/unusual-skills/futu-unusual-technical-signal-alerts/SKILL.md",
+      "source": "FutunnOpen/futu-agent-hub",
+      "sourceType": "github"
+    },
+    "git-commit": {
+      "commit": "72b50b3a8e3730d0d4f715cb8202740894414f74",
+      "computedHash": "90716f49501831c6c0679509b295495021eae83923d6a39035ce7c2d9cd2e8f2",
+      "skillPath": "skills/git-commit/SKILL.md",
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
+    },
+    "python-testing-patterns": {
+      "commit": "dcc9d9131f7005a1b21e215919c591c916f7900f",
+      "computedHash": "8113c05a831d4872c9294b0df26a335c09af423ee2e23d8b9b6817b300d96796",
+      "skillPath": "plugins/python-development/skills/python-testing-patterns/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
