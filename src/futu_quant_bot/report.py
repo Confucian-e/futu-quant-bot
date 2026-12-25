@@ -77,19 +77,24 @@ def report(db, run_id, details=False, curve=False, chart=False, by_month=False,
               "索提诺 {sortino}  卡玛 {calmar}".format(**m))
         print("按 252 日年化，少于 20 日不年化。样本不足、分母为零或基准不可用显示 N/A。")
     print("决策统计", s["reasons"])
-    rule = ("买入向下、卖出向上取整，零量不撮合" if cfg.get("execution") == "limit-v2"
+    rule = ("买入向下、卖出向上取整，零量不撮合" if cfg.get("execution") in ("limit-v2", "v3")
             else "不对齐则拒绝")
     print(f"假设价格步长 {cfg.get('tick', '0.01')} USD，{rule}。"
           f"未成交撤单 {s['submitted'] - s['filled'] - s['open_orders']}")
-    print(f"初始 {cfg['initial']} USD，空仓，每次成交费用 {cfg['fee']} USD。"
-          "不复权，次根触价按限价全部成交，忽略排队、深度和部分成交，结果可能偏乐观。")
+    model = {"touch": "触价按限价", "through": "穿透一美分按限价", "open": "按开盘价"}
+    print(f"初始 {cfg['initial']} USD，空仓，每次成交固定费用 {cfg['fee']} USD。"
+          f"不复权，次根{model[cfg.get('fill', 'touch')]}全部成交，忽略排队、深度和部分成交。")
+    if "fill" in cfg:
+        print("每股佣金", cfg["commission"], "最低佣金", cfg["minimum"],
+              "平台费", cfg["platform"], "成交量上限 (%)", cfg["participation"] or "不限")
 
     if details:
-        print("信号时间 UTC | 信号 | 目标股数 | 动作 | 限价 | 最终状态 | 状态时间 UTC")
+        print("信号时间 UTC | 信号 | 目标股数 | 动作 | 参考价 | 最终状态 | 状态时间 UTC | 股数 | 成交价 | 费用 | 滑点")
         rows = db.execute("""
-            SELECT d.stamp,d.signal,d.target,d.action,o.price,e.status,e.stamp
+            SELECT d.stamp,d.signal,d.target,d.action,o.price,e.status,e.stamp,f.quantity,f.price,f.fee,f.slippage
             FROM decisions d
             LEFT JOIN orders o ON o.run_id=d.run_id AND o.stamp=d.stamp
+            LEFT JOIN replay_fills f ON f.run_id=o.run_id AND f.oid=o.oid
             LEFT JOIN order_events e ON e.run_id=o.run_id AND e.oid=o.oid
                 AND e.status IN ('filled','cancelled')
             WHERE d.run_id=? AND d.signal IN ('cross_up','cross_down','entry')

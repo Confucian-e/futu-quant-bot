@@ -35,7 +35,7 @@ def _check_order(series):
         raise ValueError("样本时间重复或乱序，无法隔离训练和验证")
 
 
-def holdout(series, split, cases, fee, shares, slippage, allocation=None):
+def holdout(series, split, cases, fee, shares, slippage, allocation=None, **simulation):
     _check_order(series)
     boundary = next((i for i, b in enumerate(series) if b.day >= split), len(series))
     if not 0 < boundary < len(series):
@@ -44,7 +44,7 @@ def holdout(series, split, cases, fee, shares, slippage, allocation=None):
     scores = []
     for name, options in cases:
         run = simulate(training, fee, name=name, options=options,
-                       shares=shares, slippage_bps=slippage, allocation=allocation)
+                       shares=shares, slippage_bps=slippage, allocation=allocation, **simulation)
         scores.append(dict(strategy=label(name, options), net=run.summary["net"],
                            trades=run.summary["filled"]))
     best = max(range(len(scores)), key=lambda i: Decimal(scores[i]["net"]))

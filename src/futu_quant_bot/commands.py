@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 
 from . import bars, store
+from .execution import Execution
 from .replay import INITIAL, simulate
 from .research import plans, label
 from .risk import TICK
@@ -54,11 +55,16 @@ def run(args, parser):
             if args.compare and args.grid is not None:
                 parser.error("--grid 不能与 --compare 同用")
             try:
+                execution = Execution(args.fill, Decimal(args.commission),
+                                      Decimal(args.min_commission), Decimal(args.platform_fee),
+                                      Decimal(args.participation) if args.participation is not None else None)
                 cases = plans(args)
                 if args.split is not None:
                     split = date.fromisoformat(args.split)
                     if str(split) != args.split or not start < split <= end:
                         raise ValueError("分界日需满足 start < split <= end，格式 YYYY-MM-DD")
+            except InvalidOperation:
+                parser.error("佣金、平台费与成交量比例须为数值")
             except ValueError as exc:
                 parser.error(str(exc))
     try:
@@ -104,7 +110,7 @@ def run(args, parser):
                 windows = (folds(series, *args.walk_forward) if args.walk_forward else
                            [(series, split if args.split else None)])
                 for block, cutoff in windows:
-                    evaluate(db, args, symbol, block, cutoff, cases, fee, slippage, key)
+                    evaluate(db, args, symbol, block, cutoff, cases, fee, slippage, key, execution)
             return 0
     except (sqlite3.Error, OSError):
         print("本地数据库读写失败，请检查 data 目录权限和磁盘空间")
@@ -116,12 +122,12 @@ def run(args, parser):
 
 
 
-def evaluate(db, args, symbol, series, split, cases, fee, slippage, key):
+def evaluate(db, args, symbol, series, split, cases, fee, slippage, key, execution):
     selection = None
     start, end = args.start, args.end
     if split:
         test, winner, selection = holdout(series, split, cases, fee, args.shares,
-                                          slippage, args.allocation)
+                                          slippage, args.allocation, execution=execution)
         selection["digest"] = store.digest_bars(series[:len(series)-len(test)])
         cases, series, start, end = [winner], test, test[0].day, test[-1].day
     digest = store.digest_bars(series)
@@ -129,9 +135,11 @@ def evaluate(db, args, symbol, series, split, cases, fee, slippage, key):
         print("样本内比较  策略 | 成交 | 净盈亏 USD | 总收益率 | 超额 | 最大回撤 | run_id")
     for name, options in cases:
         result = simulate(series, fee, name=name, options=options, allocation=args.allocation,
-                          shares=args.shares, slippage_bps=slippage)
+                          shares=args.shares, slippage_bps=slippage, execution=execution)
         config = dict(symbol=symbol, start=str(start), end=str(end), fee=str(fee),
-                      initial=str(INITIAL), tick=str(TICK), execution="limit-v2", strategy=label(name, options),
+                      initial=str(INITIAL), tick=str(TICK), execution="v3", fill=execution.model,
+                      commission=args.commission, minimum=args.min_commission,
+                      platform=args.platform_fee, participation=args.participation, strategy=label(name, options),
                       series=key, parameters=options, shares=args.shares if not args.allocation else None,
                       allocation=args.allocation, slippage_bps=str(slippage))
         if selection:

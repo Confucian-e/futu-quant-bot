@@ -28,6 +28,9 @@ def connect(path=Path("data/bot.sqlite3")):
     CREATE TABLE IF NOT EXISTS orders(
         run_id TEXT, oid INTEGER, stamp TEXT, side TEXT, price TEXT,
         PRIMARY KEY(run_id, oid));
+    CREATE TABLE IF NOT EXISTS replay_fills(
+        run_id TEXT, oid INTEGER, quantity INTEGER, price TEXT, fee TEXT, slippage TEXT,
+        PRIMARY KEY(run_id, oid));
     CREATE TABLE IF NOT EXISTS order_events(
         run_id TEXT, oid INTEGER, stamp TEXT, status TEXT,
         PRIMARY KEY(run_id, oid, status));
@@ -79,7 +82,7 @@ def save_run(db, config, bars, replay, *, digest=None):
         db.execute("INSERT INTO runs VALUES(?,?,?,?)",
                    (run_id, json.dumps(config), digest, json.dumps(replay.summary)))
         for table, rows in (("decisions", replay.decisions), ("orders", replay.orders),
-                            ("order_events", replay.events), ("positions", replay.positions)):
+                            ("replay_fills", replay.fills), ("order_events", replay.events), ("positions", replay.positions)):
             if rows:
                 placeholders = ",".join("?" for _ in range(len(rows[0])+1))
                 db.executemany(f"INSERT INTO {table} VALUES({placeholders})",

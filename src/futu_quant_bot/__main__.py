@@ -40,6 +40,12 @@ def main(argv=None):
             sizing.add_argument("--allocation", type=int, help="每次入场分配现金百分比，整数 1–100")
             sizing.add_argument("--shares", type=int, default=1, help="固定整股数")
             sub.add_argument("--slippage-bps", default="0", help="单边滑点成本（基点）")
+            from .execution import MODELS
+            sub.add_argument("--fill", choices=MODELS, default="touch")
+            sub.add_argument("--commission", default="0", help="每股佣金 USD")
+            sub.add_argument("--min-commission", default="0", help="每笔最低佣金 USD")
+            sub.add_argument("--platform-fee", default="0", help="每笔平台费 USD")
+            sub.add_argument("--participation", help="单笔最多占成交窗口总量的百分比")
             sub.add_argument("--fee", default="0", help="每次成交费用（美元）")
     dashboard = commands.add_parser("dashboard", help="生成本地离线回测看板", allow_abbrev=False)
     dashboard.add_argument("--limit", type=int, default=100)
