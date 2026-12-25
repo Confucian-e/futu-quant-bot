@@ -15,14 +15,16 @@ def main(argv=None):
     )
     doctor.add_argument("--symbol", required=True, help="美股代码，例如 US.AAPL")
     doctor.add_argument("--port", type=int, default=11111, help="OpenD 端口，默认 11111")
-    for name, help_text in (("fetch", "下载历史行情"), ("replay", "离线回放")):
+    for name, help_text in (("fetch", "下载历史行情"), ("replay", "离线回放"),
+                            ("coverage", "离线检查历史缓存和缺口")):
         sub = commands.add_parser(name, help=help_text, allow_abbrev=False)
         sub.add_argument("--symbol", required=True)
         sub.add_argument("--start", required=True)
         sub.add_argument("--end", required=True)
         if name == "fetch":
             sub.add_argument("--port", type=int, default=11111)
-        else:
+        elif name == "replay":
+            sub.add_argument("--split", help="样本外首日 YYYY-MM-DD，按训练净盈亏选择策略")
             from .research import DEFAULTS
 
             select = sub.add_mutually_exclusive_group()
@@ -37,6 +39,7 @@ def main(argv=None):
     report = commands.add_parser("report", help="查看离线报告", allow_abbrev=False)
     report.add_argument("--run-id", required=True)
     output = report.add_mutually_exclusive_group()
+    output.add_argument("--monthly", action="store_true", help="按美东月份汇总权益变化")
     output.add_argument("--chart", action="store_true", help="生成本地交互式权益和回撤图")
     output.add_argument("--curve", action="store_true", help="输出逐根权益曲线 CSV")
     output.add_argument("--details", action="store_true", help="列出信号、拒绝和订单结果")
@@ -50,7 +53,7 @@ def main(argv=None):
     paper.add_argument("--port", type=int, default=11111)
     paper.add_argument("--enable-paper-orders", required=True, action="store_true")
     paper.set_defaults(once=False)
-    for name in ("fetch", "replay", "observe", "paper"):
+    for name in ("fetch", "replay", "coverage", "observe", "paper"):
         commands.choices[name].add_argument(
             "--session", choices=MODES, type=str.upper, default="RTH",
             help="RTH 仅常规时段（默认），ETH 含盘前、盘中、盘后，不含夜盘")

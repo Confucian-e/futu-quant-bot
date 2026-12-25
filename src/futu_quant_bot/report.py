@@ -2,12 +2,18 @@ import json
 from decimal import Decimal
 
 
-def report(db, run_id, details=False, curve=False, chart=False):
+def report(db, run_id, details=False, curve=False, chart=False, by_month=False):
     row = db.execute("SELECT config,digest,summary FROM runs WHERE run_id=?", (run_id,)).fetchone()
     if not row:
         raise ValueError("找不到该运行，请核对 run-id 和本地数据库")
     config, digest, summary = row
     cfg, s = json.loads(config), json.loads(summary)
+    if by_month:
+        from .study import monthly
+        if "mode" in cfg:
+            raise ValueError("月报仅支持离线回放")
+        monthly(db, run_id, cfg["initial"])
+        return
     if chart:
         from pathlib import Path
         from .chart import render
@@ -39,6 +45,12 @@ def report(db, run_id, details=False, curve=False, chart=False):
     if "mode" in cfg:
         online_report(db, run_id, cfg, details)
         return
+    if "training" in cfg:
+        training = cfg["training"]
+        print("训练期 {start} 至 {end}  数据摘要 {digest}".format(**training))
+        for candidate in training["ranking"]:
+            print("训练 {strategy}  成交 {trades}  净盈亏 {net} USD".format(**candidate))
+        print("按训练净盈亏最高选择，同分按输入顺序。以下为独立空仓启动的样本外结果。")
     print(f"{cfg['symbol']} {cfg['start']} 至 {cfg['end']} 美东  {cfg['strategy']}  {cfg['series']}")
     print(f"数据摘要  {digest}")
     print("窗口结束 {first} 至 {last}  共 {bars} 根  缺口 {gaps}".format(**s))

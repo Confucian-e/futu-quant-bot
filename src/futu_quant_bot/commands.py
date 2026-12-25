@@ -7,6 +7,7 @@ from . import bars, store
 from .replay import INITIAL, simulate
 from .research import plans, label
 from .risk import TICK
+from .study import coverage_plan, holdout
 from .report import report
 from .sessions import series_key
 
@@ -42,12 +43,16 @@ def run(args, parser):
                 parser.error("--grid 不能与 --compare 同用")
             try:
                 cases = plans(args)
+                if args.split is not None:
+                    split = date.fromisoformat(args.split)
+                    if str(split) != args.split or not start < split <= end:
+                        raise ValueError("分界日需满足 start < split <= end，格式 YYYY-MM-DD")
             except ValueError as exc:
                 parser.error(str(exc))
     try:
         with closing(store.connect()) as db:
             if args.command == "report":
-                report(db, args.run_id, args.details, args.curve, args.chart)
+                report(db, args.run_id, args.details, args.curve, args.chart, args.monthly)
                 return 0
             now = current_time()
             key = series_key(args.session)
@@ -67,9 +72,17 @@ def run(args, parser):
                 store.replace_bars(db, args.symbol, series, expected, key)
                 return 0
             series = store.load_bars(db, args.symbol, expected, key)
+            if args.command == "coverage":
+                return coverage_plan(args.symbol, args.session, expected, series)
             gaps, detail = bars.coverage(series, expected)
             if gaps or [b.end for b in series] != expected:
                 raise ValueError(f"行情不完整，{detail}，请先 fetch")
+            selection = None
+            if args.split is not None:
+                test, winner, selection = holdout(series, split, cases, fee, args.shares, slippage)
+                selection["digest"] = store.digest_bars(series[:len(series)-len(test)])
+                cases, series, start = [winner], test, test[0].day
+            digest = store.digest_bars(series)
             if len(cases) > 1:
                 print("样本内比较  策略 | 成交 | 净盈亏 USD | 总收益率 | 超额 | 最大回撤 | run_id")
             for name, options in cases:
@@ -79,7 +92,9 @@ def run(args, parser):
                               initial=str(INITIAL), tick=str(TICK), strategy=label(name, options),
                               series=key, parameters=options, shares=args.shares,
                               slippage_bps=str(slippage))
-                run_id = store.save_run(db, config, series, result)
+                if selection:
+                    config["training"] = selection
+                run_id = store.save_run(db, config, series, result, digest=digest)
                 if len(cases) == 1:
                     report(db, run_id)
                 else:

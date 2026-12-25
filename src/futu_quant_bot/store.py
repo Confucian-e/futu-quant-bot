@@ -68,9 +68,13 @@ def load_bars(db, symbol, expected, series=SERIES):
                 Decimal(c), Decimal(volume), bool(reset)) for end,o,h,l,c,volume,reset in data]
 
 
-def save_run(db, config, bars, replay):
+def digest_bars(bars):
+    return hashlib.sha256(json.dumps(list(records(bars))).encode()).hexdigest()
+
+
+def save_run(db, config, bars, replay, *, digest=None):
     run_id = uuid4().hex
-    digest = hashlib.sha256(json.dumps(list(records(bars))).encode()).hexdigest()
+    digest = digest or digest_bars(bars)
     with db:
         db.execute("INSERT INTO runs VALUES(?,?,?,?)",
                    (run_id, json.dumps(config), digest, json.dumps(replay.summary)))

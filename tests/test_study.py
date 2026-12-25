@@ -1,0 +1,67 @@
+import json
+from datetime import UTC, date, datetime
+from decimal import Decimal as D
+
+import pytest
+
+from futu_quant_bot.__main__ import main
+from futu_quant_bot.bars import windows
+from futu_quant_bot.domain import Bar
+from futu_quant_bot.store import connect, replace_bars
+from futu_quant_bot.study import holdout, monthly
+
+NOW = datetime(2026, 1, 3, tzinfo=UTC)
+ARGS = ["--symbol", "US.AAPL", "--start", "2025-06-02", "--end", "2025-06-04"]
+
+
+def fixture_bars():
+    times = windows(date(2025,6,2), date(2025,6,4), NOW)
+    return [Bar(t, D(100), D(110), D(90), D(100+i//78), 1) for i,t in enumerate(times)]
+
+
+def test_plan_and_holdout(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("futu_quant_bot.commands.current_time", lambda: NOW)
+    db = connect()
+    data = fixture_bars()
+    times = [b.end for b in data]
+    replace_bars(db, "US.AAPL", data[78:156], times)
+    assert main(["coverage", *ARGS]) == 1
+    plan = capsys.readouterr().out
+    assert plan.count(" fetch ") == 2 and "2025-06-03" not in plan
+    assert main(["replay", *ARGS, "--compare", "--split", "2025-06-04"]) == 1
+    assert not db.execute("SELECT * FROM runs").fetchall()
+    replace_bars(db, "US.AAPL", data, times)
+    assert main(["coverage", *ARGS]) == 0
+    assert main(["replay", *ARGS, "--compare", "--split", "2025-06-04"]) == 0
+    cfg, summary = db.execute("SELECT config,summary FROM runs").fetchone()
+    cfg = json.loads(cfg)
+    assert cfg["start"] == "2025-06-04" and cfg["training"]["end"] == "2025-06-03"
+    assert cfg["strategy"] == "HOLD-v1" and json.loads(summary)["bars"] == 78
+    assert db.execute("SELECT quantity FROM positions ORDER BY stamp LIMIT 1").fetchone() == (0,)
+    db.close()
+
+
+def test_selection_does_not_use_future():
+    from dataclasses import replace
+    data = fixture_bars()
+    cases = [("sma", {}), ("hold", {})]
+    split = date(2025,6,4)
+    def choose(series):
+        return holdout(series, split, cases, D(0), 1, D(0))[1:]
+    assert choose(data) == choose(data[:156]+[replace(b, close=D(90)) for b in data[156:]])
+    with pytest.raises(ValueError):
+        choose(data[:156])
+
+
+def test_monthly_ny_and_overnight(tmp_path, capsys):
+    db = connect(tmp_path/"monthly.db")
+    db.executemany("INSERT INTO positions VALUES('a',?,1,'0',?)", [
+        ("2025-02-01T00:30:00+00:00", "110"),
+        ("2025-02-03T16:30:00+00:00", "99"),
+        ("2025-02-03T16:35:00+00:00", "121")])
+    monthly(db, "a", "100")
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[1].startswith("2025-01 | 100 | 110")
+    assert lines[2] == "2025-02 | 110 | 121 | 11 | 10.000000% | 10.000000%"
+    db.close()

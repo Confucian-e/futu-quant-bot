@@ -149,3 +149,16 @@ uv run python -m futu_quant_bot report --run-id RUN_ID --curve > data/equity.csv
 ### 交互图表
 
 运行 `uv run python -m futu_quant_bot report --run-id RUN_ID --chart`，用浏览器打开输出的本地 HTML 路径。图表保存在 data/reports，包含逐根持仓和权益，请按私有数据保管。无需网络或外部脚本。移动指针或聚焦图表后按左右方向键查看同一时刻的权益和回撤。虚线代表初始资金。
+
+### 长期历史数据与样本外验证
+
+```bash
+uv run python -m futu_quant_bot coverage --symbol US.AAPL --start 2025-01-01 --end 2025-12-31
+uv run python -m futu_quant_bot replay --symbol US.AAPL --start 2025-01-01 --end 2025-12-31 --strategy ema --grid 5:20,10:30,12:26 --split 2025-10-01 --shares 10 --fee 0.5 --slippage-bps 2
+uv run python -m futu_quant_bot report --run-id RUN_ID --monthly
+```
+
+1. coverage 只读本地缓存，按所选时段（默认 RTH）检查已收市的完整交易日。有缺口时退出码为 1，按月列出需要补齐的连续交易日和对应 fetch 命令。执行 fetch 会重新下载所列日期的完整行情，可能使用历史行情额度。补齐后重新检查。
+2. --split 按美东日期拆分。示例用前三季度选择参数，只在第四季度验证所选组合。也可用 --compare 替代 --strategy 和 --grid。训练净盈亏最高者入选，同分取输入顺序首项，零成交也参与排名。两段都从空仓和初始资金开始，指标重新预热。两段各自遵守公司行动限制。
+3. 保存一次样本外运行，包含训练数据摘要、候选成绩和验证段的逐根记录。后续报告、月报及图表均以验证段为准。反复根据同一验证段调整参数会引入选择偏差。
+4. --monthly 也可用于普通回放。月份按美东时间划分，期初取上月最后一根权益，首月取初始资金。月内回撤从本月期初重新计算，包含隔夜变动。首尾月份可能只有部分交易日。
