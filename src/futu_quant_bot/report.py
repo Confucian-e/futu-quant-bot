@@ -2,12 +2,19 @@ import json
 from decimal import Decimal
 
 
-def report(db, run_id, details=False, curve=False, chart=False, by_month=False):
+def report(db, run_id, details=False, curve=False, chart=False, by_month=False,
+           monte_carlo=None, seed=None):
     row = db.execute("SELECT config,digest,summary FROM runs WHERE run_id=?", (run_id,)).fetchone()
     if not row:
         raise ValueError("找不到该运行，请核对 run-id 和本地数据库")
     config, digest, summary = row
     cfg, s = json.loads(config), json.loads(summary)
+    if monte_carlo is not None:
+        from .study import bootstrap
+        if "mode" in cfg:
+            raise ValueError("重采样仅支持离线回放")
+        bootstrap(db, run_id, cfg["initial"], monte_carlo, 42 if seed is None else seed)
+        return
     if by_month:
         from .study import monthly
         if "mode" in cfg:
@@ -59,9 +66,11 @@ def report(db, run_id, details=False, curve=False, chart=False, by_month=False):
     print("已实现 {realized}  未实现 {unrealized}（均未扣费）  费用 {fees}  净盈亏 {net} USD".format(**s))
     if "metrics" in s:
         m = {k: v if v is not None else "N/A" for k,v in s["metrics"].items()}
-        print("参数", cfg["parameters"], "固定股数", cfg["shares"],
+        sizing = (f"入场现金比例 {cfg['allocation']}%" if cfg.get("allocation")
+                  else f"固定股数 {cfg['shares']}")
+        print("参数", cfg["parameters"], sizing,
               "单边滑点基点", cfg["slippage_bps"], "滑点成本 USD", s["slippage"])
-        print("账户收益 {total_return}  同股数首根收盘买入持有 {benchmark}  超额 {excess}  "
+        print("账户收益 {total_return}  同仓位规则首根收盘买入持有 {benchmark}  超额 {excess}  "
               "平均资金利用率 {utilization}".format(**m))
         print("闭合交易 {closed}  胜率 {win_rate}  盈亏比 {payoff}  利润因子 {profit_factor}".format(**m))
         print("{days} 个交易日  年化收益 {annual_return}  夏普 {sharpe}  "

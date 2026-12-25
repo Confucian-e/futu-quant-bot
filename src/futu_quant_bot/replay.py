@@ -18,7 +18,7 @@ class Replay:
     summary: dict
 
 
-def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Decimal(0)):
+def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Decimal(0), allocation=None):
     if not fee.is_finite() or fee < 0:
         raise ValueError("费用必须是非负有限数")
     if not bars:
@@ -30,10 +30,20 @@ def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Deci
     rate = slippage_bps / 10000
     slippage = exposure = Decimal(0)
     days, trades = {}, []
-    first = bars[0].close * shares
+    if allocation is not None and not 1 <= allocation <= 100:
+        raise ValueError("仓位比例应在 1 至 100 之间")
+
+    def size(cash, price):
+        if allocation is None:
+            return shares
+        budget = cash * allocation / 100 - fee
+        return max(0, min(10000, int(budget / (price*(1+rate)))))
+
+    benchmark_qty = size(INITIAL, bars[0].close)
+    first = bars[0].close * benchmark_qty
     benchmark = None
-    if first * (1+rate) + fee <= INITIAL and not any(b.reset for b in bars[1:]):
-        benchmark = (bars[-1].close*shares - first - first*rate - fee)/INITIAL
+    if benchmark_qty and first * (1+rate) + fee <= INITIAL and not any(b.reset for b in bars[1:]):
+        benchmark = (bars[-1].close*benchmark_qty - first - first*rate - fee)/INITIAL
 
     strategy = build(name, options or {})
     cash = peak = INITIAL
@@ -54,19 +64,19 @@ def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Deci
             strategy = build(name, options or {})
             reasons["reset"] += 1
         if pending:
-            oid, side, limit = pending
+            oid, side, limit, lot = pending
             touched = bar.low <= limit if side == "BUY" else bar.high >= limit
             if touched:
-                amount = limit * shares
+                amount = limit * lot
                 impact = amount * rate
                 slippage += impact
                 if side == "BUY":
                     cost = limit
                     entry_cost = fee + impact
                     cash -= amount + entry_cost
-                    position = shares
+                    position = lot
                 else:
-                    gain = (limit-cost)*shares
+                    gain = (limit-cost)*lot
                     realized += gain
                     trades.append(gain - entry_cost - fee - impact)
                     cash += amount - fee - impact
@@ -79,15 +89,18 @@ def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Deci
         target, signal = strategy.update(bar.close, held)
         reasons[signal] += 1
         # Keep shared risk checks binary. Reserve the rest of the lot in cash.
-        reserve = (shares-1)*bar.close + fee + shares*bar.close*rate
+        lot = position or size(cash, bar.close)
+        reserve = (lot-1)*bar.close + fee + lot*bar.close*rate
         action = action_for(target, held, held, cash, bar.close, daily,
                             next_window=i+1 < len(bars) and bars[i+1].day == bar.day,
                             fee=reserve)
-        target *= shares
+        if action == "BUY" and not lot:
+            action = "cash"
+        target *= lot
         if action in ("BUY", "SELL"):
             daily += 1
             oid = len(orders) + 1
-            pending = oid, action, bar.close
+            pending = oid, action, bar.close, lot
             orders.append((oid, stamp, action, str(bar.close)))
             events.append((oid, stamp, "accepted"))
         if action != "none":

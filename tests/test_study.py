@@ -65,3 +65,51 @@ def test_monthly_ny_and_overnight(tmp_path, capsys):
     assert lines[1].startswith("2025-01 | 100 | 110")
     assert lines[2] == "2025-02 | 110 | 121 | 11 | 10.000000% | 10.000000%"
     db.close()
+
+
+def test_dynamic_entry_and_exit():
+    from dataclasses import replace
+    from futu_quant_bot.replay import simulate
+    data = fixture_bars()[:24]
+    data[20:] = [replace(b, close=D(p)) for b,p in zip(data[20:], [101,99,99,98])]
+    result = simulate(data, D("1"), allocation=50, slippage_bps=D(10))
+    assert result.decisions[20][2] == 49
+    assert result.positions[21][1] == 49
+    assert result.positions[-1][1] == 0
+    assert D(result.summary["net"]) == D("-109.8")
+    small = simulate(data, D(1), allocation=1, name="hold")
+    assert small.decisions[0][-1] == "cash"
+    assert small.positions[21][1] == 0 and small.positions[22][1] == 1
+
+
+def test_walk_forward(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("futu_quant_bot.commands.current_time", lambda: NOW)
+    db = connect()
+    data = fixture_bars()
+    replace_bars(db, "US.AAPL", data, [b.end for b in data])
+    assert main(["replay", *ARGS, "--walk-forward", "1", "1", "--compare", "--allocation", "25"]) == 0
+    runs = [json.loads(c) for c, in db.execute("SELECT config FROM runs ORDER BY rowid")]
+    assert len(runs) == 2
+    assert runs[0]["end"] == runs[1]["training"]["start"] == "2025-06-03"
+    assert all(c["training"]["end"] < c["start"] == c["end"] for c in runs)
+    assert all(c["allocation"] == 25 for c in runs)
+    db.close()
+
+
+def test_bootstrap(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    db = connect()
+    with db:
+        db.execute("""INSERT INTO runs VALUES('r','{"initial":"100"}','x','{}')""")
+        db.executemany("INSERT INTO positions VALUES('r',?,0,'100','100')",
+                       [(f"2025-01-{i:02}T18:00:00+00:00",) for i in range(1,21)])
+    args = ["report", "--run-id", "r", "--monte-carlo", "100", "--seed", "0"]
+    assert main(args) == 0
+    out = capsys.readouterr().out
+    assert "亏损路径占比 0.00%" in out and "P95 0.0000%" in out
+    assert main(args) == 0 and capsys.readouterr().out == out
+    with db:
+        db.execute("DELETE FROM positions WHERE rowid=1")
+    assert main(args) == 1
+    db.close()

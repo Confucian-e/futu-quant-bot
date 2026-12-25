@@ -24,7 +24,10 @@ def main(argv=None):
         if name == "fetch":
             sub.add_argument("--port", type=int, default=11111)
         elif name == "replay":
-            sub.add_argument("--split", help="样本外首日 YYYY-MM-DD，按训练净盈亏选择策略")
+            validation = sub.add_mutually_exclusive_group()
+            validation.add_argument("--walk-forward", type=int, nargs=2, metavar=("TRAIN", "TEST"),
+                                    help="按交易日滚动训练并验证")
+            validation.add_argument("--split", help="样本外首日 YYYY-MM-DD，按训练净盈亏选择策略")
             from .research import DEFAULTS
 
             select = sub.add_mutually_exclusive_group()
@@ -33,12 +36,16 @@ def main(argv=None):
             for key in sorted(set().union(*DEFAULTS.values())):
                 sub.add_argument("--"+key, type=int)
             sub.add_argument("--grid", help="快慢周期扫描，例如 5:20,10:30")
-            sub.add_argument("--shares", type=int, default=1, help="固定整股数")
+            sizing = sub.add_mutually_exclusive_group()
+            sizing.add_argument("--allocation", type=int, help="每次入场分配现金百分比，整数 1–100")
+            sizing.add_argument("--shares", type=int, default=1, help="固定整股数")
             sub.add_argument("--slippage-bps", default="0", help="单边滑点成本（基点）")
             sub.add_argument("--fee", default="0", help="每次成交费用（美元）")
     report = commands.add_parser("report", help="查看离线报告", allow_abbrev=False)
     report.add_argument("--run-id", required=True)
     output = report.add_mutually_exclusive_group()
+    output.add_argument("--monte-carlo", type=int, metavar="N", help="日收益重采样次数")
+    report.add_argument("--seed", type=int, help="重采样种子，默认 42")
     output.add_argument("--monthly", action="store_true", help="按美东月份汇总权益变化")
     output.add_argument("--chart", action="store_true", help="生成本地交互式权益和回撤图")
     output.add_argument("--curve", action="store_true", help="输出逐根权益曲线 CSV")

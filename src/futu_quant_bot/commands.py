@@ -7,7 +7,7 @@ from . import bars, store
 from .replay import INITIAL, simulate
 from .research import plans, label
 from .risk import TICK
-from .study import coverage_plan, holdout
+from .study import coverage_plan, folds, holdout
 from .report import report
 from .sessions import series_key
 
@@ -17,7 +17,12 @@ def current_time():
 
 
 def run(args, parser):
-    if args.command != "report":
+    if args.command == "report":
+        if args.seed is not None and args.monte_carlo is None:
+            parser.error("--seed 仅用于 --monte-carlo")
+        if args.monte_carlo is not None and not 100 <= args.monte_carlo <= 10000:
+            parser.error("抽样次数为 100–10000")
+    else:
         try:
             start, end = date.fromisoformat(args.start), date.fromisoformat(args.end)
             if start > end or str(start) != args.start or str(end) != args.end:
@@ -37,6 +42,10 @@ def run(args, parser):
                     raise ValueError
             except (InvalidOperation, ValueError):
                 parser.error("滑点须为 0 至 10000 基点")
+            if args.allocation is not None and not 1 <= args.allocation <= 100:
+                parser.error("仓位比例须为 1 至 100 的整数")
+            if args.walk_forward and min(args.walk_forward) < 1:
+                parser.error("训练和验证交易日必须为正")
             if not 1 <= args.shares <= 10000:
                 parser.error("股数须为 1 至 10000")
             if args.compare and args.grid is not None:
@@ -52,7 +61,8 @@ def run(args, parser):
     try:
         with closing(store.connect()) as db:
             if args.command == "report":
-                report(db, args.run_id, args.details, args.curve, args.chart, args.monthly)
+                report(db, args.run_id, args.details, args.curve, args.chart, args.monthly,
+                       args.monte_carlo, args.seed)
                 return 0
             now = current_time()
             key = series_key(args.session)
@@ -77,31 +87,10 @@ def run(args, parser):
             gaps, detail = bars.coverage(series, expected)
             if gaps or [b.end for b in series] != expected:
                 raise ValueError(f"行情不完整，{detail}，请先 fetch")
-            selection = None
-            if args.split is not None:
-                test, winner, selection = holdout(series, split, cases, fee, args.shares, slippage)
-                selection["digest"] = store.digest_bars(series[:len(series)-len(test)])
-                cases, series, start = [winner], test, test[0].day
-            digest = store.digest_bars(series)
-            if len(cases) > 1:
-                print("样本内比较  策略 | 成交 | 净盈亏 USD | 总收益率 | 超额 | 最大回撤 | run_id")
-            for name, options in cases:
-                result = simulate(series, fee, name=name, options=options,
-                                  shares=args.shares, slippage_bps=slippage)
-                config = dict(symbol=args.symbol, start=str(start), end=str(end), fee=str(fee),
-                              initial=str(INITIAL), tick=str(TICK), strategy=label(name, options),
-                              series=key, parameters=options, shares=args.shares,
-                              slippage_bps=str(slippage))
-                if selection:
-                    config["training"] = selection
-                run_id = store.save_run(db, config, series, result, digest=digest)
-                if len(cases) == 1:
-                    report(db, run_id)
-                else:
-                    s = result.summary
-                    m = s["metrics"]
-                    print(config["strategy"], s["filled"], s["net"], m["total_return"],
-                          m["excess"] or "N/A", s["max_drawdown"], run_id, sep=" | ")
+            windows = (folds(series, *args.walk_forward) if args.walk_forward else
+                       [(series, split if args.split else None)])
+            for block, cutoff in windows:
+                evaluate(db, args, block, cutoff, cases, fee, slippage, key)
             return 0
     except (sqlite3.Error, OSError):
         print("本地数据库读写失败，请检查 data 目录权限和磁盘空间")
@@ -110,3 +99,37 @@ def run(args, parser):
     except ValueError as exc:
         print(exc)
     return 1
+
+
+
+def evaluate(db, args, series, split, cases, fee, slippage, key):
+    selection = None
+    start, end = args.start, args.end
+    if split:
+        test, winner, selection = holdout(series, split, cases, fee, args.shares,
+                                          slippage, args.allocation)
+        selection["digest"] = store.digest_bars(series[:len(series)-len(test)])
+        cases, series, start, end = [winner], test, test[0].day, test[-1].day
+    digest = store.digest_bars(series)
+    if len(cases) > 1:
+        print("样本内比较  策略 | 成交 | 净盈亏 USD | 总收益率 | 超额 | 最大回撤 | run_id")
+    for name, options in cases:
+        result = simulate(series, fee, name=name, options=options, allocation=args.allocation,
+                          shares=args.shares, slippage_bps=slippage)
+        config = dict(symbol=args.symbol, start=str(start), end=str(end), fee=str(fee),
+                      initial=str(INITIAL), tick=str(TICK), strategy=label(name, options),
+                      series=key, parameters=options, shares=args.shares if not args.allocation else None,
+                      allocation=args.allocation, slippage_bps=str(slippage))
+        if selection:
+            config["training"] = selection
+        run_id = store.save_run(db, config, series, result, digest=digest)
+        if len(cases) == 1 and not args.walk_forward:
+            report(db, run_id)
+        else:
+            s = result.summary
+            m = s["metrics"]
+            if args.walk_forward:
+                print(f"训练 {selection['start']} 至 {selection['end']}  验证 {start} 至 {end}")
+                print("策略 | 成交 | 净盈亏 USD | 总收益率 | 超额 | 最大回撤 | run_id")
+            print(config["strategy"], s["filled"], s["net"], m["total_return"],
+                  m["excess"] or "N/A", s["max_drawdown"], run_id, sep=" | ")
