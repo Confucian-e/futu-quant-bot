@@ -28,7 +28,15 @@ def coverage_plan(symbol, session, expected, data):
     return int(any(days.values()))
 
 
+def _check_order(series):
+    # Check the entire timeline before slicing. Each slice can be internally
+    # ordered even when adjacent folds overlap or a date belongs to both sets.
+    if any(series[i].end <= series[i-1].end for i in range(1, len(series))):
+        raise ValueError("样本时间重复或乱序，无法隔离训练和验证")
+
+
 def holdout(series, split, cases, fee, shares, slippage, allocation=None):
+    _check_order(series)
     boundary = next((i for i, b in enumerate(series) if b.day >= split), len(series))
     if not 0 < boundary < len(series):
         raise ValueError("分界日前后都需要完整交易日")
@@ -64,6 +72,7 @@ def monthly(db, run_id, initial):
 
 def folds(series, train, test):
     """Slide by test sessions. Only yield complete, disjoint validation periods."""
+    _check_order(series)
     starts = [i for i, bar in enumerate(series) if not i or bar.day != series[i-1].day]
     count = len(starts)
     if train < 1 or test < 1 or train + test > count:

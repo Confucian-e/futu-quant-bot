@@ -137,3 +137,30 @@ def test_batch_and_dashboard(tmp_path, monkeypatch, capsys):
     assert "US.MSFT" in page and "US.AAPL" in page and "private" not in page
     assert "https://" not in page
     db.close()
+
+
+def test_reject_overlap_even_if_each_slice_is_sorted():
+    from futu_quant_bot.study import folds
+    data = fixture_bars()
+    mixed = data[:78] + data[156:] + data[78:156]
+    with pytest.raises(ValueError, match="乱序"):
+        list(folds(mixed, 1, 1))
+    with pytest.raises(ValueError, match="乱序"):
+        holdout(mixed, date(2025, 6, 4), [("hold", {})], D(0), 1, D(0))
+
+
+def test_every_fold_isolated_from_validation_with_costs():
+    from dataclasses import replace
+    from futu_quant_bot.research import DEFAULTS
+    from futu_quant_bot.study import folds
+
+    cases = list(DEFAULTS.items())
+    for block, split in folds(fixture_bars(), 1, 1):
+        changed = [replace(b, close=D("90.005")) if b.day >= split else b for b in block]
+        def train(series):
+            return holdout(series, split, cases, D("0.50"), 1, D(2), 25)[1:]
+        winner, info = train(block)
+        assert (winner, info) == train(changed)
+        assert len(info["ranking"]) == 6
+        assert winner[0] == "sma"  # No trades beats the cost of entering hold.
+        assert D(info["ranking"][-1]["net"]) < 0

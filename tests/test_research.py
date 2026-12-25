@@ -124,3 +124,28 @@ def test_offline_chart(tmp_path, monkeypatch, capsys):
         db.execute("UPDATE runs SET config=?", (json.dumps(dict(mode="paper")),))
     assert main(["report", "--run-id", rid, "--chart"]) == 1
     db.close()
+
+
+@pytest.mark.parametrize("name", DEFAULTS)
+def test_causal_decisions_and_cost_reconciliation(name):
+    prices = [100 + ((i * 7) % 17 - 8) for i in range(78)]
+    def run(values):
+        return simulate(bars(values), D(".5"), name=name, allocation=25, slippage_bps=D(2))
+    original = run(prices)
+    altered = run(prices[:55] + [81]*23)
+    assert original.decisions[:55] == altered.decisions[:55]
+    assert original.positions[:55] == altered.positions[:55]
+    filled = {oid for oid, _, status in original.events if status == "filled"}
+    orders = {stamp: (oid, D(limit)) for oid, stamp, _, limit in original.orders}
+    turnover = D(0)
+    for i, (_, qty, _, _) in enumerate(original.positions):
+        previous = original.positions[i-1][1] if i else 0
+        if previous != qty:
+            assert i > 0
+            oid, limit = orders[original.positions[i-1][0]]
+            assert oid in filled
+            turnover += abs(qty - previous) * limit
+    s = original.summary
+    assert D(s["slippage"]) == turnover * D(".0002")
+    assert D(s["fees"]) == len(filled) * D(".5")
+    assert D(s["net"]) == D(s["realized"]) + D(s["unrealized"]) - D(s["fees"]) - D(s["slippage"])
