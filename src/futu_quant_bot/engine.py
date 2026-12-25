@@ -15,7 +15,7 @@ from . import store
 from .adapters.futu import HOST, Reader, SimGateway
 from .bars import normalize
 from .domain import Halt, NY, STEP, Reconnect
-from .risk import TICK, action_for
+from .risk import TICK, action_for, limit_price
 from .strategy import MovingAverage
 from .sessions import bounds, day_schedule, ends, series_key
 
@@ -55,8 +55,9 @@ def decision(bars, balance, daily, pending, tick):
         if bar.reset:
             strategy = MovingAverage()
         target, reason = strategy.update(bar.close, balance.position)
+    limit = limit_price(bar.close, "BUY" if target else "SELL", tick)
     action = action_for(target, balance.position, balance.sellable, balance.cash,
-                        bar.close, daily, pending=pending, tick=tick)
+                        limit, daily, pending=pending, tick=tick)
     return int(target), reason, action
 
 

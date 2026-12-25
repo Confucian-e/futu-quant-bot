@@ -419,3 +419,15 @@ def test_simulated_usd_cash(currency, usd, frozen, power, expected):
             gateway.balance()
     else:
         assert gateway.balance().cash == expected
+
+
+def test_subcent_limit_matches_journal_and_gateway(setup):
+    from futu_quant_bot.engine import decision
+
+    session, g, bar, now, start = setup
+    g.cash = D(101)
+    bars = series("101.009")
+    assert decision(bars, g.balance(), 0, False, TICK)[2] == "BUY"
+    buy(session, g, bars[-1])
+    assert g.rows[0]["price"] == D(101)
+    assert session.journal.outstanding().matches(g.rows[0])

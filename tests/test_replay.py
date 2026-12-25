@@ -68,7 +68,7 @@ def test_session_boundary_and_action_reset():
 
 
 def test_rejections_and_daily_reset():
-    assert simulate(series("101.005", 102), D(0)).decisions[20][-1] == "invalid_tick"
+    assert simulate(series("101.005", 102), D(0)).orders[0][-1] == "101.000"
     assert simulate(series(101, 102), D(9999)).decisions[20][-1] == "cash"
     bars = series(*([101, 99] * 18))
     bars[40:] = [replace(b, end=FIRST.replace(day=3) + STEP*i)
@@ -158,3 +158,22 @@ def test_offline_end_to_end(tmp_path, monkeypatch, capsys):
     output = capsys.readouterr().out
     assert a[1] in output and output.count("| filled |") == 3
     assert main(["report","--run-id","missing"]) == 1
+
+
+def test_subcent_limits_drive_sizing_fills_and_costs():
+    bars = series("100.009", "99.001", "99.001", 98)
+    result = simulate(bars, D(0), allocation=100)
+    assert result.positions[21][1] == 100
+    assert D(result.orders[1][-1]) == D("99.01")
+    assert D(result.summary["net"]) == -99
+    bars[21] = replace(bars[21], open=D(101), close=D(101), low=D("100.001"))
+    assert simulate(bars, D(0)).summary["filled"] == 0
+
+
+def test_no_fills_without_volume_or_across_missing_window():
+    bars = series(101, 102, 103)
+    bars[21] = replace(bars[21], volume=0)
+    assert simulate(bars, D(0)).summary["filled"] == 0
+    assert simulate(bars[21:], D(0), name="hold").decisions[0][-1] == "no_volume"
+    with pytest.raises(ValueError, match="不连续"):
+        simulate(bars[:21]+bars[22:], D(0))

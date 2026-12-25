@@ -77,8 +77,10 @@ def report(db, run_id, details=False, curve=False, chart=False, by_month=False,
               "索提诺 {sortino}  卡玛 {calmar}".format(**m))
         print("按 252 日年化，少于 20 日不年化。样本不足、分母为零或基准不可用显示 N/A。")
     print("决策统计", s["reasons"])
-    print(f"假设价格步长 {cfg.get('tick', '0.01')} USD，不对齐则拒绝。"
-          f"未触价撤单 {s['submitted'] - s['filled'] - s['open_orders']}")
+    rule = ("买入向下、卖出向上取整，零量不撮合" if cfg.get("execution") == "limit-v2"
+            else "不对齐则拒绝")
+    print(f"假设价格步长 {cfg.get('tick', '0.01')} USD，{rule}。"
+          f"未成交撤单 {s['submitted'] - s['filled'] - s['open_orders']}")
     print(f"初始 {cfg['initial']} USD，空仓，每次成交费用 {cfg['fee']} USD。"
           "不复权，次根触价按限价全部成交，忽略排队、深度和部分成交，结果可能偏乐观。")
 

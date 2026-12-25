@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from .adapters.futu import number
 from .domain import Halt, NY, STEP
+from .risk import limit_price
 from .engine import STRATEGY, TERMINAL
 
 ACTIVE = {"UNSUBMITTED", "WAITING_SUBMIT", "SUBMITTING", "SUBMITTED",
@@ -95,7 +96,7 @@ class Journal:
                 ?,?,?,?,?,?,?,?,?,NULL,'PREPARED','0','0',0)
                 ON CONFLICT(alias,symbol,strategy,stamp) DO NOTHING""",
                 (tag, self.alias, self.symbol, STRATEGY, bar.end.isoformat(),
-                 str(bar.day), self.run_id, side, str(bar.close)))
+                 str(bar.day), self.run_id, side, str(limit_price(bar.close, side))))
             if not inserted.rowcount:
                 raise Halt("本窗口已有订单意图，禁止重复提交")
         return self.outstanding()

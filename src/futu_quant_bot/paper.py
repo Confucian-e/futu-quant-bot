@@ -3,7 +3,7 @@
 from .domain import Halt, NY
 from .engine import Observer, clock, fresh
 from .orders import Journal
-from .risk import TICK, action_for
+from .risk import TICK, action_for, limit_price
 
 ALLOWED = {"US.AAPL"}
 
@@ -64,9 +64,10 @@ class Paper(Observer):
             raise Halt("信号过期")
         # Recheck after the decision transaction, including any pending manual orders.
         current, count, pending = self.snapshot(self.now())
+        limit = limit_price(bar.close, action)
         if (current != balance or tick != TICK or
                 action_for(int(action == "BUY"), current.position, current.sellable,
-                           current.cash, bar.close, count, pending=pending, tick=tick) != action):
+                           current.cash, limit, count, pending=pending, tick=tick) != action):
             raise Halt("下单前账户或风控状态变化")
         if self.gateway.market(self.now()) != tick:
             raise Halt("价格步长变化")
@@ -80,7 +81,7 @@ class Paper(Observer):
             self.journal.record(intent, self.now(), "SUBMIT_FAILED")
             raise Halt("最终检查未通过，未提交")
         try:
-            oid = self.gateway.submit(intent.tag, action, bar.close)
+            oid = self.gateway.submit(intent.tag, action, limit)
         except Exception:
             print("提交结果未知，正在核对，禁止重发", flush=True)
         else:

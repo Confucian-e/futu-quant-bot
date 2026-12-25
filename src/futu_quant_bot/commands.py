@@ -131,7 +131,7 @@ def evaluate(db, args, symbol, series, split, cases, fee, slippage, key):
         result = simulate(series, fee, name=name, options=options, allocation=args.allocation,
                           shares=args.shares, slippage_bps=slippage)
         config = dict(symbol=symbol, start=str(start), end=str(end), fee=str(fee),
-                      initial=str(INITIAL), tick=str(TICK), strategy=label(name, options),
+                      initial=str(INITIAL), tick=str(TICK), execution="limit-v2", strategy=label(name, options),
                       series=key, parameters=options, shares=args.shares if not args.allocation else None,
                       allocation=args.allocation, slippage_bps=str(slippage))
         if selection:

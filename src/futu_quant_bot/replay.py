@@ -2,7 +2,8 @@ from collections import Counter
 from dataclasses import dataclass
 from decimal import Decimal
 
-from .risk import action_for
+from .domain import STEP
+from .risk import action_for, limit_price
 from .research import build
 from .metrics import performance
 
@@ -56,16 +57,19 @@ def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Deci
         stamp = bar.end.isoformat()
         if i and bar.end <= bars[i-1].end:
             raise ValueError("回放数据重复或乱序")
+        if i and bars[i-1].day == bar.day and bar.end - bars[i-1].end != STEP:
+            raise ValueError("日内回放窗口不连续")
         if not i or bars[i-1].day != bar.day:
             daily = 0
         if bar.reset:
-            if position:
+            if position or pending:
                 raise ValueError(f"{bar.day} 持仓跨公司行动，请分段回放以免错算盈亏")
             strategy = build(name, options or {})
             reasons["reset"] += 1
         if pending:
             oid, side, limit, lot = pending
             touched = bar.low <= limit if side == "BUY" else bar.high >= limit
+            touched = touched and bar.volume > 0
             if touched:
                 amount = limit * lot
                 impact = amount * rate
@@ -89,19 +93,22 @@ def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Deci
         target, signal = strategy.update(bar.close, held)
         reasons[signal] += 1
         # Keep shared risk checks binary. Reserve the rest of the lot in cash.
-        lot = position or size(cash, bar.close)
-        reserve = (lot-1)*bar.close + fee + lot*bar.close*rate
-        action = action_for(target, held, held, cash, bar.close, daily,
+        limit = limit_price(bar.close, "SELL" if held else "BUY")
+        lot = position or (size(cash, limit) if limit else 0)
+        reserve = (lot-1)*limit + fee + lot*limit*rate
+        action = action_for(target, held, held, cash, limit, daily,
                             next_window=i+1 < len(bars) and bars[i+1].day == bar.day,
                             fee=reserve)
+        if not bar.volume and target != held:
+            action = "no_volume"
         if action == "BUY" and not lot:
             action = "cash"
         target *= lot
         if action in ("BUY", "SELL"):
             daily += 1
             oid = len(orders) + 1
-            pending = oid, action, bar.close, lot
-            orders.append((oid, stamp, action, str(bar.close)))
+            pending = oid, action, limit, lot
+            orders.append((oid, stamp, action, str(limit)))
             events.append((oid, stamp, "accepted"))
         if action != "none":
             reasons[action] += 1
@@ -116,7 +123,7 @@ def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Deci
     summary = dict(
         bars=len(bars), first=bars[0].end.isoformat(), last=stamp, gaps=0,
         signals=reasons["entry"] + reasons["cross_up"] + reasons["cross_down"],
-        rejected=sum(reasons[k] for k in ("cash", "daily_limit", "invalid_tick", "no_next_window")),
+        rejected=sum(reasons[k] for k in ("cash", "daily_limit", "invalid_tick", "no_next_window", "no_volume")),
         submitted=len(orders), filled=sum(e[2] == "filled" for e in events),
         open_orders=int(pending is not None), position=position, cash=str(cash),
         realized=str(realized), unrealized=str(position * (bars[-1].close - cost)),

@@ -5,6 +5,16 @@ from decimal import Decimal
 TICK = Decimal("0.01")
 
 
+def limit_price(close, side, tick=TICK):
+    """Keep the limit no worse than the unrounded signal close."""
+    if side not in ("BUY", "SELL") or not tick.is_finite() or tick <= 0:
+        raise ValueError("非法方向或价格步长")
+    remainder = close % tick
+    if not remainder:
+        return close
+    return close - remainder + (tick if side == "SELL" else 0)
+
+
 def action_for(target, position, sellable, cash, price, daily, *, pending=False,
                next_window=True, fee=Decimal(0), tick=TICK):
     if target not in (0, 1) or position not in (0, 1):
