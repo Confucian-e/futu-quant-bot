@@ -1,5 +1,7 @@
 # futu-quant-bot
 
+[![Offline tests](https://github.com/Confucian-e/futu-quant-bot/actions/workflows/tests.yml/badge.svg)](https://github.com/Confucian-e/futu-quant-bot/actions/workflows/tests.yml) ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB) [![MIT](https://img.shields.io/badge/license-MIT-087e73)](LICENSE) · [English](README.en.md)
+
 用 Python 和富途 OpenD 研究美股策略。从一根已收盘的 K 线出发，追踪信号、委托、成交与账户权益，比较本地回放和富途模拟盘的决策。
 
 **macOS · Python 3.12 · uv · SQLite · 仅模拟交易**
@@ -46,9 +48,12 @@ flowchart LR
 
 ```bash
 uv sync --locked
+uv run python examples/offline_demo.py
 uv run python -m pytest -q
 uv run python -m futu_quant_bot --help
 ```
+
+离线示例使用 24 根合成行情，不读取账户或本地数据库。美东 11:15 出现买入信号，11:20 才成交。11:25 出现卖出信号，11:30 成交。两次成交共扣 0.50 美元，最终净亏损 2.50 美元。
 
 自行安装、启动并登录本机 OpenD 后，可以下载一周行情。前两条需要网关，回放可离线执行。
 
@@ -66,3 +71,9 @@ uv run python -m futu_quant_bot replay --symbol US.AAPL --start 2025-06-02 --end
 - 模拟执行仅允许 US.AAPL，整股做多，最多持有 1 股。遇到账户、行情或订单状态不明时暂停新单。
 - 离线研究已覆盖 M1、M4–M7 的主要功能。M3 的富途模拟成交、撤单与重启对账仍待开市验收。参见[验收清单](docs/paper-trading.md)和[项目规格](SPEC.md)。
 - 本项目用于学习和研究。回测采用简化成交模型，历史收益无法证明未来表现。
+
+## 参与项目
+
+[贡献指南](CONTRIBUTING.md) · [安全报告](SECURITY.md) · [MIT 许可](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md)
+
+仓库附带的 .agents 技能供开发者按需使用，部分包含独立的交易工具说明。运行项目无需安装富途 CLI，程序不会调用这些技能。

@@ -1,0 +1,35 @@
+# futu-quant-bot
+
+[中文首页](README.md) · [Architecture](docs/architecture.md) · [All 90 runs](docs/research/results.md) · [Contributing](CONTRIBUTING.md)
+
+An experimental Python project for studying US equity strategies with Futu OpenD. Follow a signal from a completed bar through risk checks, order handling and account equity. Live trading is unsupported.
+
+## What did trading costs change?
+
+The five-minute SMA 5/20 strategy filled 4,471 orders over 999 AAPL sessions. It gained 2.25% before costs and lost 40.60% with a $0.50 fee and two basis points of slippage per fill. With hourly signals, the same cost assumptions produced 319 fills and a 6.02% gain.
+
+![Cumulative account returns across six strategies and five signal intervals](docs/assets/returns-1.svg)
+
+Each run started with $10,000 and traded ten shares at a time. All 90 runs used the same 77,562 regular-session bars from January 2023 through December 24, 2026. HOLD uses the same entry rule across columns. These in-sample results assume full fills on a limit touch in the next five-minute window and exclude dividends. Different strategies have different exposure. Past returns do not establish future performance.
+
+Open [the interactive study](docs/research/aapl.html) locally to explore three cost scenarios, compare drawdowns and inspect monthly returns. The report and detailed guides are in Chinese.
+
+## Try a synthetic round trip
+
+On macOS with uv and Python 3.12, run from the repository root.
+
+```bash
+uv sync --locked
+uv run python examples/offline_demo.py
+uv run python -m pytest -q
+```
+
+The demo uses no brokerage account, local database or OpenD. The buy signal appears at 11:15 New York time and fills at 11:20. The exit fills at 11:30. The two fills cost $0.50 in total and the final net change is −$2.50.
+
+## Research and execution
+
+- Use [doctor and fetch](docs/getting-started.md) with a locally installed and signed-in OpenD. After downloading data, use [replay and report](docs/backtesting.md) offline.
+- Offline research includes parameter grids, chronological holdouts, walk-forward validation and three fill models.
+- Online observation is read-only. Only explicitly enabled paper mode can submit or cancel simulated orders. It is limited to US.AAPL, one share and the five-minute SMA 5/20 strategy. End-to-end broker fill, cancellation and restart checks remain pending.
+
+[MIT](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Security](SECURITY.md)
