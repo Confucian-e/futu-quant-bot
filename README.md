@@ -110,3 +110,38 @@ SDK 参考 [订阅](https://openapi.futunn.com/futu-api-doc/quote/sub.html)、[�
 ### 模拟账户资金字段
 
 本机 OpenD 10.14.7408 联调中，指定 USD 查询时模拟账户的汇总币种仍可能返回 N/A。仅在冻结金额为零时使用明确标为美元的 `us_cash`，若有 `usd_net_cash_power` 则取两者较小值。汇总币种未知且有冻结资金、缺少美元现金等情况会暂停。字段定义见[富途账户资金文档](https://openapi.futunn.com/futu-api-doc/trade/get-funds.html)。
+
+## M4 / M5 离线策略研究
+
+先按上文下载完整行情。以下示例复用同一段本地 RTH 缓存，无需启动 OpenD。每个组合单独保存运行 ID，重复执行会产生新记录。研究参数只供 replay 使用，observe 和 paper 仍使用 SMA 5/20 和一股限制。
+
+```bash
+# 同样的仓位和成本，对比六种默认策略
+uv run python -m futu_quant_bot replay --symbol US.AAPL --start 2025-06-02 --end 2025-06-06 --compare --shares 10 --fee 0.50 --slippage-bps 2
+
+# 自定义单组参数或扫描多组快慢周期
+uv run python -m futu_quant_bot replay --symbol US.AAPL --start 2025-06-02 --end 2025-06-06 --strategy sma --fast 10 --slow 30
+uv run python -m futu_quant_bot replay --symbol US.AAPL --start 2025-06-02 --end 2025-06-06 --strategy ema --grid 5:20,10:30,12:26
+
+# 替换 RUN_ID，查看交易明细或将逐根权益曲线导出为 CSV
+uv run python -m futu_quant_bot report --run-id RUN_ID --details
+uv run python -m futu_quant_bot report --run-id RUN_ID --curve > data/equity.csv
+```
+
+| --strategy | 默认参数 | 目标仓位变化 |
+| --- | --- | --- |
+| sma（默认） | --fast 5 --slow 20 | 快均线上穿慢均线买入，下穿卖出 |
+| ema | --fast 5 --slow 20 | 指数均线上穿买入，下穿卖出 |
+| macd | --fast 12 --slow 26 --signal 9 | 快慢 EMA 之差上穿信号 EMA 买入，下穿卖出 |
+| rsi | --period 14 --lower 30 --upper 70 | Wilder RSI 上穿下限买入，下穿上限卖出，涨跌均为零取 50 |
+| bollinger | --period 20 --width 2 | 收盘价上穿下轨买入，下穿上轨卖出，轨道使用总体标准差 |
+| hold | 无 | 空仓时尝试买入，未成交则在后续窗口重试，持有至期末 |
+
+指标参数取正整数，快线周期小于慢线周期。EMA 与 Wilder 平滑均用首个完整窗口均值初始化。连续两次指标有效后才能判断交叉。--grid 支持 sma、ema、macd 的最多 32 组不同周期。--compare 使用各策略默认参数。结果按输入顺序列出，样本内比较不能证明未来表现，另留未参与选参的时间段验证。
+
+### 读懂离线指标
+
+- 初始资金 10,000 USD，固定 1 至 10,000 股，默认 1 股。每次成交扣一次固定费用，再按成交额乘以滑点基点数除以 10,000 扣除额外成本。两项默认均为零。滑点不改变限价和触价条件。买入资金须覆盖全部成本。期末按最后收盘价估值，不强制平仓。
+- 总收益率为净盈亏除以初始资金。理论基准按首根收盘价买入相同股数，扣一次买入成本，期末同价估值。hold 策略仍需次根触价，收益可能与基准不同。首根资金不足或区间内跨公司行动时基准不可用。超额为账户与基准收益率之差。平均资金利用率为逐根持仓市值占权益比例的平均值。
+- 最大回撤按每根收盘权益与历史峰值计算。每个美东交易日取所选时段最后一根权益，首日相对初始资金。至少 20 个交易日且每日权益为正才按 252 日复合年化。夏普使用日收益样本标准差，索提诺使用负收益平方在全部交易日的均值开方，两者以零为基准并乘以 √252。卡玛为年化收益率除以最大回撤。
+- 胜率、盈亏比和利润因子只统计已平仓且扣除双边成本的交易。持平交易计入胜率分母。盈亏比比较平均盈利与平均亏损绝对值，利润因子比较盈利总额与亏损总额绝对值。无法计算的值显示 N/A。旧运行保留原报告，可直接导出已有权益曲线。

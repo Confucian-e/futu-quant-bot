@@ -23,10 +23,22 @@ def main(argv=None):
         if name == "fetch":
             sub.add_argument("--port", type=int, default=11111)
         else:
+            from .research import DEFAULTS
+
+            select = sub.add_mutually_exclusive_group()
+            select.add_argument("--strategy", choices=DEFAULTS, help="默认 sma")
+            select.add_argument("--compare", action="store_true", help="比较全部默认策略")
+            for key in sorted(set().union(*DEFAULTS.values())):
+                sub.add_argument("--"+key, type=int)
+            sub.add_argument("--grid", help="快慢周期扫描，例如 5:20,10:30")
+            sub.add_argument("--shares", type=int, default=1, help="固定整股数")
+            sub.add_argument("--slippage-bps", default="0", help="单边滑点成本（基点）")
             sub.add_argument("--fee", default="0", help="每次成交费用（美元）")
     report = commands.add_parser("report", help="查看离线报告", allow_abbrev=False)
     report.add_argument("--run-id", required=True)
-    report.add_argument("--details", action="store_true", help="列出信号、拒绝和订单结果")
+    output = report.add_mutually_exclusive_group()
+    output.add_argument("--curve", action="store_true", help="输出逐根权益曲线 CSV")
+    output.add_argument("--details", action="store_true", help="列出信号、拒绝和订单结果")
     observe = commands.add_parser("observe", help="只读观察模拟账户", allow_abbrev=False)
     observe.add_argument("--symbol", required=True)
     observe.add_argument("--port", type=int, default=11111)

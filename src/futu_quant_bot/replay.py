@@ -3,10 +3,10 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from .risk import action_for
-from .strategy import MovingAverage
+from .research import build
+from .metrics import performance
 
 INITIAL = Decimal("10000")
-
 
 
 @dataclass
@@ -18,10 +18,24 @@ class Replay:
     summary: dict
 
 
-def simulate(bars, fee):
+def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Decimal(0)):
     if not fee.is_finite() or fee < 0:
         raise ValueError("费用必须是非负有限数")
-    strategy = MovingAverage()
+    if not bars:
+        raise ValueError("回放需要至少一根 K 线")
+    if type(shares) is not int or not 1 <= shares <= 10000:
+        raise ValueError("股数需为 1 到 10000 的整数")
+    if not slippage_bps.is_finite() or not 0 <= slippage_bps <= 10000:
+        raise ValueError("滑点需在 0 至 10000 基点之间")
+    rate = slippage_bps / 10000
+    slippage = exposure = Decimal(0)
+    days, trades = {}, []
+    first = bars[0].close * shares
+    benchmark = None
+    if first * (1+rate) + fee <= INITIAL and not any(b.reset for b in bars[1:]):
+        benchmark = (bars[-1].close*shares - first - first*rate - fee)/INITIAL
+
+    strategy = build(name, options or {})
     cash = peak = INITIAL
     cost = realized = fees = drawdown = Decimal(0)
     position = daily = 0
@@ -37,28 +51,39 @@ def simulate(bars, fee):
         if bar.reset:
             if position:
                 raise ValueError(f"{bar.day} 持仓跨公司行动，请分段回放以免错算盈亏")
-            strategy = MovingAverage()
+            strategy = build(name, options or {})
             reasons["reset"] += 1
         if pending:
             oid, side, limit = pending
             touched = bar.low <= limit if side == "BUY" else bar.high >= limit
             if touched:
+                amount = limit * shares
+                impact = amount * rate
+                slippage += impact
                 if side == "BUY":
                     cost = limit
-                    cash -= limit + fee
-                    position = 1
+                    entry_cost = fee + impact
+                    cash -= amount + entry_cost
+                    position = shares
                 else:
-                    realized += limit - cost
-                    cash += limit - fee
+                    gain = (limit-cost)*shares
+                    realized += gain
+                    trades.append(gain - entry_cost - fee - impact)
+                    cash += amount - fee - impact
                     position = 0
                 fees += fee
             events.append((oid, stamp, "filled" if touched else "cancelled"))
             pending = None
 
-        target, signal = strategy.update(bar.close, position)
+        held = int(position > 0)
+        target, signal = strategy.update(bar.close, held)
         reasons[signal] += 1
-        action = action_for(target, position, position, cash, bar.close, daily,
-                            next_window=i+1 < len(bars) and bars[i+1].day == bar.day, fee=fee)
+        # Keep shared risk checks binary. Reserve the rest of the lot in cash.
+        reserve = (shares-1)*bar.close + fee + shares*bar.close*rate
+        action = action_for(target, held, held, cash, bar.close, daily,
+                            next_window=i+1 < len(bars) and bars[i+1].day == bar.day,
+                            fee=reserve)
+        target *= shares
         if action in ("BUY", "SELL"):
             daily += 1
             oid = len(orders) + 1
@@ -69,17 +94,22 @@ def simulate(bars, fee):
             reasons[action] += 1
         decisions.append((stamp, signal, target, action))
         equity = cash + position * bar.close
+        days[bar.day] = equity
+        if equity > 0:
+            exposure += position * bar.close / equity
         peak = max(peak, equity)
         drawdown = max(drawdown, (peak - equity) / peak)
         positions.append((stamp, position, str(cash), str(equity)))
     summary = dict(
         bars=len(bars), first=bars[0].end.isoformat(), last=stamp, gaps=0,
-        signals=reasons["cross_up"] + reasons["cross_down"],
+        signals=reasons["entry"] + reasons["cross_up"] + reasons["cross_down"],
         rejected=sum(reasons[k] for k in ("cash", "daily_limit", "invalid_tick", "no_next_window")),
         submitted=len(orders), filled=sum(e[2] == "filled" for e in events),
         open_orders=int(pending is not None), position=position, cash=str(cash),
         realized=str(realized), unrealized=str(position * (bars[-1].close - cost)),
-        fees=str(fees), net=str(equity - INITIAL), max_drawdown=f"{drawdown:.6%}",
+        fees=str(fees), slippage=str(slippage), net=str(equity - INITIAL), max_drawdown=f"{drawdown:.6%}",
         reasons=dict(reasons),
+        metrics=performance(INITIAL, list(days.values()), drawdown, trades,
+                            exposure/len(bars), benchmark),
     )
     return Replay(decisions, orders, events, positions, summary)

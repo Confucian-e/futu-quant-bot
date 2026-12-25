@@ -1,0 +1,34 @@
+"""Performance on marked account equity and net closed trades."""
+from decimal import Decimal as D
+from statistics import mean, stdev
+
+
+def percent(x):
+    return f"{x:.6%}" if x is not None else None
+
+
+def ratio(x, y):
+    return f"{x/y:.4f}" if y else None
+
+
+def performance(initial, days, drawdown, trades, exposure, benchmark):
+    total = days[-1]/initial - 1
+    annual = sharpe = sortino = calmar = None
+    if len(days) >= 20 and min(days) > 0:
+        returns = [end/start-1 for start, end in zip([initial]+days, days)]
+        annual = (1+total)**(D(252)/len(days))-1
+        downside = mean(min(D(0), r)**2 for r in returns).sqrt()
+        scaled = mean(returns)*D(252).sqrt()
+        sharpe = ratio(scaled, stdev(returns))
+        sortino = ratio(scaled, downside)
+        calmar = ratio(annual, drawdown)
+    wins = [v for v in trades if v > 0]
+    losses = [-v for v in trades if v < 0]
+    return dict(
+        days=len(days), total_return=percent(total), annual_return=percent(annual),
+        sharpe=sharpe, sortino=sortino, calmar=calmar, utilization=percent(exposure),
+        closed=len(trades), win_rate=percent(D(len(wins))/len(trades) if trades else None),
+        payoff=ratio(mean(wins), mean(losses)) if wins and losses else None,
+        profit_factor=ratio(sum(wins, D(0)), sum(losses)),
+        benchmark=percent(benchmark), excess=percent(total-benchmark) if benchmark is not None else None,
+    )

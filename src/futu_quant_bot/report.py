@@ -2,12 +2,24 @@ import json
 from decimal import Decimal
 
 
-def report(db, run_id, details=False):
+def report(db, run_id, details=False, curve=False):
     row = db.execute("SELECT config,digest,summary FROM runs WHERE run_id=?", (run_id,)).fetchone()
     if not row:
         raise ValueError("找不到该运行，请核对 run-id 和本地数据库")
     config, digest, summary = row
     cfg, s = json.loads(config), json.loads(summary)
+    if curve:
+        if "mode" in cfg:
+            raise ValueError("权益曲线仅支持离线回放")
+        peak = initial = Decimal(cfg["initial"])
+        print("utc,shares,cash_usd,equity_usd,return_pct,drawdown_pct")
+        for stamp, qty, cash, equity in db.execute(
+                "SELECT stamp,quantity,cash,equity FROM positions WHERE run_id=? ORDER BY stamp",
+                (run_id,)):
+            value = Decimal(equity)
+            peak = max(peak, value)
+            print(f"{stamp},{qty},{cash},{value},{100*(value/initial-1):.6f},{100*(1-value/peak):.6f}")
+        return
     print(f"run_id  {run_id}")
     if "mode" in cfg:
         online_report(db, run_id, cfg, details)
@@ -18,6 +30,16 @@ def report(db, run_id, details=False):
     print("信号 {signals}  拒绝 {rejected}  提交 {submitted}  成交 {filled}  未结 {open_orders}".format(**s))
     print("持仓 {position} 股  现金 {cash} USD  最大回撤 {max_drawdown}".format(**s))
     print("已实现 {realized}  未实现 {unrealized}（均未扣费）  费用 {fees}  净盈亏 {net} USD".format(**s))
+    if "metrics" in s:
+        m = {k: v if v is not None else "N/A" for k,v in s["metrics"].items()}
+        print("参数", cfg["parameters"], "固定股数", cfg["shares"],
+              "单边滑点基点", cfg["slippage_bps"], "滑点成本 USD", s["slippage"])
+        print("账户收益 {total_return}  同股数首根收盘买入持有 {benchmark}  超额 {excess}  "
+              "平均资金利用率 {utilization}".format(**m))
+        print("闭合交易 {closed}  胜率 {win_rate}  盈亏比 {payoff}  利润因子 {profit_factor}".format(**m))
+        print("{days} 个交易日  年化收益 {annual_return}  夏普 {sharpe}  "
+              "索提诺 {sortino}  卡玛 {calmar}".format(**m))
+        print("按 252 日年化，少于 20 日不年化。样本不足、分母为零或基准不可用显示 N/A。")
     print("决策统计", s["reasons"])
     print(f"假设价格步长 {cfg.get('tick', '0.01')} USD，不对齐则拒绝。"
           f"未触价撤单 {s['submitted'] - s['filled'] - s['open_orders']}")
@@ -32,7 +54,7 @@ def report(db, run_id, details=False):
             LEFT JOIN orders o ON o.run_id=d.run_id AND o.stamp=d.stamp
             LEFT JOIN order_events e ON e.run_id=o.run_id AND e.oid=o.oid
                 AND e.status IN ('filled','cancelled')
-            WHERE d.run_id=? AND d.signal IN ('cross_up','cross_down')
+            WHERE d.run_id=? AND d.signal IN ('cross_up','cross_down','entry')
             ORDER BY d.stamp""", (run_id,))
         for row in rows:
             print(" | ".join("-" if field is None else str(field) for field in row))
