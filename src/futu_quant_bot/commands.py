@@ -17,7 +17,10 @@ def current_time():
 
 
 def run(args, parser):
-    if args.command == "report":
+    if args.command == "dashboard":
+        if not 1 <= args.limit <= 1000:
+            parser.error("--limit 须为 1–1000")
+    elif args.command == "report":
         if args.seed is not None and args.monte_carlo is None:
             parser.error("--seed 仅用于 --monte-carlo")
         if args.monte_carlo is not None and not 100 <= args.monte_carlo <= 10000:
@@ -60,6 +63,10 @@ def run(args, parser):
                 parser.error(str(exc))
     try:
         with closing(store.connect()) as db:
+            if args.command == "dashboard":
+                from .dashboard import dashboard
+                print(dashboard(db, args.limit))
+                return 0
             if args.command == "report":
                 report(db, args.run_id, args.details, args.curve, args.chart, args.monthly,
                        args.monte_carlo, args.seed)
@@ -81,16 +88,23 @@ def run(args, parser):
                     return 1
                 store.replace_bars(db, args.symbol, series, expected, key)
                 return 0
-            series = store.load_bars(db, args.symbol, expected, key)
             if args.command == "coverage":
+                series = store.load_bars(db, args.symbol, expected, key)
                 return coverage_plan(args.symbol, args.session, expected, series)
-            gaps, detail = bars.coverage(series, expected)
-            if gaps or [b.end for b in series] != expected:
-                raise ValueError(f"行情不完整，{detail}，请先 fetch")
-            windows = (folds(series, *args.walk_forward) if args.walk_forward else
-                       [(series, split if args.split else None)])
-            for block, cutoff in windows:
-                evaluate(db, args, block, cutoff, cases, fee, slippage, key)
+            datasets = {}
+            for symbol in args.symbols:
+                series = store.load_bars(db, symbol, expected, key)
+                gaps, detail = bars.coverage(series, expected)
+                if gaps or [b.end for b in series] != expected:
+                    raise ValueError(f"{symbol} 行情不完整，{detail}，请先 fetch")
+                datasets[symbol] = series
+            for symbol, series in datasets.items():
+                if len(datasets) > 1:
+                    print(f"独立回放 {symbol}")
+                windows = (folds(series, *args.walk_forward) if args.walk_forward else
+                           [(series, split if args.split else None)])
+                for block, cutoff in windows:
+                    evaluate(db, args, symbol, block, cutoff, cases, fee, slippage, key)
             return 0
     except (sqlite3.Error, OSError):
         print("本地数据库读写失败，请检查 data 目录权限和磁盘空间")
@@ -102,7 +116,7 @@ def run(args, parser):
 
 
 
-def evaluate(db, args, series, split, cases, fee, slippage, key):
+def evaluate(db, args, symbol, series, split, cases, fee, slippage, key):
     selection = None
     start, end = args.start, args.end
     if split:
@@ -116,7 +130,7 @@ def evaluate(db, args, series, split, cases, fee, slippage, key):
     for name, options in cases:
         result = simulate(series, fee, name=name, options=options, allocation=args.allocation,
                           shares=args.shares, slippage_bps=slippage)
-        config = dict(symbol=args.symbol, start=str(start), end=str(end), fee=str(fee),
+        config = dict(symbol=symbol, start=str(start), end=str(end), fee=str(fee),
                       initial=str(INITIAL), tick=str(TICK), strategy=label(name, options),
                       series=key, parameters=options, shares=args.shares if not args.allocation else None,
                       allocation=args.allocation, slippage_bps=str(slippage))

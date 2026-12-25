@@ -113,3 +113,27 @@ def test_bootstrap(tmp_path, monkeypatch, capsys):
         db.execute("DELETE FROM positions WHERE rowid=1")
     assert main(args) == 1
     db.close()
+
+
+def test_batch_and_dashboard(tmp_path, monkeypatch, capsys):
+    from pathlib import Path
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("futu_quant_bot.commands.current_time", lambda: NOW)
+    db = connect()
+    data = fixture_bars()
+    times = [bar.end for bar in data]
+    args = ["replay", "--symbol", "US.AAPL,US.MSFT", *ARGS[2:]]
+    replace_bars(db, "US.AAPL", data, times)
+    assert main(args) == 1
+    assert db.execute("SELECT count(*) FROM runs").fetchone()[0] == 0
+    replace_bars(db, "US.MSFT", data, times)
+    assert main(args) == 0
+    assert db.execute("SELECT count(*) FROM runs").fetchone()[0] == 2
+    with db:
+        db.execute("""INSERT INTO runs VALUES('private','{"mode":"paper"}','','{}')""")
+    capsys.readouterr()
+    assert main(["dashboard"]) == 0
+    page = Path(capsys.readouterr().out.strip()).read_text()
+    assert "US.MSFT" in page and "US.AAPL" in page and "private" not in page
+    assert "https://" not in page
+    db.close()

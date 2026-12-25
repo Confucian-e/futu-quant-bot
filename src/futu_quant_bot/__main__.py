@@ -41,6 +41,8 @@ def main(argv=None):
             sizing.add_argument("--shares", type=int, default=1, help="固定整股数")
             sub.add_argument("--slippage-bps", default="0", help="单边滑点成本（基点）")
             sub.add_argument("--fee", default="0", help="每次成交费用（美元）")
+    dashboard = commands.add_parser("dashboard", help="生成本地离线回测看板", allow_abbrev=False)
+    dashboard.add_argument("--limit", type=int, default=100)
     report = commands.add_parser("report", help="查看离线报告", allow_abbrev=False)
     report.add_argument("--run-id", required=True)
     output = report.add_mutually_exclusive_group()
@@ -70,7 +72,13 @@ def main(argv=None):
         return 0
     if hasattr(args, "port") and not 1 <= args.port <= 65535:
         parser.error("端口范围为 1–65535")
-    if hasattr(args, "symbol") and not re.fullmatch(r"US\.[A-Z]{1,6}(?:[.-][A-Z])?", args.symbol):
+    if args.command == "replay":
+        args.symbols = args.symbol.split(",")
+        if len(set(args.symbols)) != len(args.symbols) or len(args.symbols) > 20:
+            parser.error("最多 20 个不重复的标的")
+    if hasattr(args, "symbol") and any(
+            not re.fullmatch(r"US\.[A-Z]{1,6}(?:[.-][A-Z])?", item)
+            for item in getattr(args, "symbols", [args.symbol])):
         parser.error("请使用美股代码，例如 US.AAPL")
     if args.command in ("observe", "paper"):
         account = os.getenv("FUTU_SIM_ACC_ID", "")

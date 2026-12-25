@@ -173,3 +173,14 @@ uv run python -m futu_quant_bot report --run-id RUN_ID --monte-carlo 1000 --seed
 - 每轮用前 120 个交易日的净盈亏选策略，用之后 30 个交易日独立验证，向前移动 30 天。尾部不足完整验证期时打印跳过天数。每轮独立保存、空仓重启，不能直接拼成连续账户收益。--walk-forward 与 --split 互斥。
 - --allocation 与 --shares 互斥。按入场时现金的 1–100% 分配含费用和滑点的预算，向下取整，最多 10,000 股。数量在提交时锁定，持有期间不调仓，卖出全部持股。理论基准按首根价格用同一预算规则独立计算。
 - --monte-carlo 从至少 20 个交易日的日末权益计算日收益，有放回独立抽样 100–10,000 条等长路径，默认种子 42。分位数按最近秩计算。回撤只看日末，结果忽略时间相关性和未观测极端行情，不能作为未来损失上限。
+
+### 多标的独立回测与本地看板
+
+```bash
+uv run python -m futu_quant_bot replay --symbol US.AAPL,US.MSFT --start 2025-06-02 --end 2025-06-06 --compare --allocation 25
+uv run python -m futu_quant_bot dashboard --limit 100
+```
+
+仅 replay 支持逗号分隔的标的列表，最多 20 个。先分别 fetch 所有标的。运行前检查全部行情，每个标的独立分配初始资金与风控额度，不合并为组合收益。大量标的或长时间段建议分批运行。
+
+dashboard 生成可在浏览器打开的本地 HTML 快照，支持搜索和列排序，最多列出最近 1000 条离线记录。文件位于 data/reports，包含回测结果和运行 ID。只读取离线回放，不包含账户信息和在线记录。
