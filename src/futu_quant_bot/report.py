@@ -59,6 +59,8 @@ def report(db, run_id, details=False, curve=False, chart=False, by_month=False,
             print("训练 {strategy}  成交 {trades}  净盈亏 {net} USD".format(**candidate))
         print("按训练净盈亏最高选择，同分按输入顺序。以下为独立空仓启动的样本外结果。")
     print(f"{cfg['symbol']} {cfg['start']} 至 {cfg['end']} 美东  {cfg['strategy']}  {cfg['series']}")
+    print("信号周期", cfg.get("interval", "5m"), "决策窗口", s.get("decision_bars", s["bars"]),
+          "成交与估值 5m（HOLD 固定用 5m 入场）")
     print(f"数据摘要  {digest}")
     print("窗口结束 {first} 至 {last}  共 {bars} 根  缺口 {gaps}".format(**s))
     print("信号 {signals}  拒绝 {rejected}  提交 {submitted}  成交 {filled}  未结 {open_orders}".format(**s))
@@ -88,7 +90,7 @@ def report(db, run_id, details=False, curve=False, chart=False, by_month=False,
           f"未成交撤单 {s['submitted'] - s['filled'] - s['open_orders']}")
     model = {"touch": "触价按限价", "through": "穿透一美分按限价", "open": "按开盘价"}
     print(f"初始 {cfg['initial']} USD，空仓，每次成交固定费用 {cfg['fee']} USD。"
-          f"不复权，次根{model[cfg.get('fill', 'touch')]}全部成交，忽略排队、深度和部分成交。")
+          f"不复权，下一根 5 分钟线{model[cfg.get('fill', 'touch')]}全部成交，忽略排队、深度和部分成交。")
     if "fill" in cfg:
         print("每股佣金", cfg["commission"], "最低佣金", cfg["minimum"],
               "平台费", cfg["platform"], "成交量上限 (%)", cfg["participation"] or "不限")

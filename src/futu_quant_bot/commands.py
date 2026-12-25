@@ -123,11 +123,12 @@ def run(args, parser):
 
 
 def evaluate(db, args, symbol, series, split, cases, fee, slippage, key, execution):
+    settings = dict(execution=execution, interval=args.interval, session=args.session)
     selection = None
     start, end = args.start, args.end
     if split:
         test, winner, selection = holdout(series, split, cases, fee, args.shares,
-                                          slippage, args.allocation, execution=execution)
+                                          slippage, args.allocation, **settings)
         selection["digest"] = store.digest_bars(series[:len(series)-len(test)])
         cases, series, start, end = [winner], test, test[0].day, test[-1].day
     digest = store.digest_bars(series)
@@ -135,9 +136,9 @@ def evaluate(db, args, symbol, series, split, cases, fee, slippage, key, executi
         print("样本内比较  策略 | 成交 | 净盈亏 USD | 总收益率 | 超额 | 最大回撤 | run_id")
     for name, options in cases:
         result = simulate(series, fee, name=name, options=options, allocation=args.allocation,
-                          shares=args.shares, slippage_bps=slippage, execution=execution)
+                          shares=args.shares, slippage_bps=slippage, **settings)
         config = dict(symbol=symbol, start=str(start), end=str(end), fee=str(fee),
-                      initial=str(INITIAL), tick=str(TICK), execution="v3", fill=execution.model,
+                      initial=str(INITIAL), tick=str(TICK), execution="v3", interval=args.interval, fill=execution.model,
                       commission=args.commission, minimum=args.min_commission,
                       platform=args.platform_fee, participation=args.participation, strategy=label(name, options),
                       series=key, parameters=options, shares=args.shares if not args.allocation else None,

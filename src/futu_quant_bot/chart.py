@@ -20,6 +20,7 @@ def render(db, run_id, cfg):
     if not points:
         raise ValueError("该回放没有权益记录")
     title = escape(f"{cfg['symbol']} · {cfg['strategy']} · {cfg['series']}")
+    title += " · " + escape(cfg.get("interval", "5m")) + " · " + escape(cfg.get("fill", "touch"))
     return (PAGE.replace("__POINTS__", json.dumps(points)).replace("__INITIAL__", str(float(initial)))
             .replace("__ID__", escape(run_id)).replace("__TITLE__", title))
 

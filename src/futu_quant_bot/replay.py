@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from .domain import STEP
 from .execution import Execution
+from .timeframes import aggregate
 from .risk import action_for, limit_price
 from .research import build
 from .metrics import performance, percent, ratio
@@ -22,7 +23,7 @@ class Replay:
 
 
 def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Decimal(0), allocation=None,
-             execution=Execution()):
+             execution=Execution(), interval="5m", session="RTH"):
     if not fee.is_finite() or fee < 0:
         raise ValueError("费用必须是非负有限数")
     if not bars:
@@ -51,6 +52,13 @@ def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Deci
     market_sum = price_sum = Decimal(0)
     underwater = longest = holding_steps = 0
 
+    # HOLD has no indicator. Keep its entry identical across comparisons.
+    signals = None
+    if interval != "5m":
+        candles = {b.end: b for b in aggregate(bars, interval, session)}
+        if name != "hold":
+            signals = candles
+    deferred = None
     strategy = build(name, options or {})
     cash = peak = INITIAL
     cost = realized = fees = drawdown = Decimal(0)
@@ -70,8 +78,20 @@ def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Deci
         if bar.reset:
             if position or pending:
                 raise ValueError(f"{bar.day} 持仓跨公司行动，请分段回放以免错算盈亏")
+            if deferred:
+                reasons["reset_cancel"] += 1
+                deferred = None
             strategy = build(name, options or {})
             reasons["reset"] += 1
+        if deferred:
+            # A daily signal becomes a new DAY order at the next session open.
+            signal_stamp, side, limit, lot = deferred
+            daily += 1
+            oid = len(orders) + 1
+            orders.append((oid, signal_stamp, side, str(limit)))
+            events.append((oid, (bar.end-STEP).isoformat(), "accepted"))
+            pending = oid, side, limit, lot
+            deferred = None
         if pending:
             oid, side, limit, lot = pending
             price, why = execution.match(bar, side, limit, lot)
@@ -102,30 +122,36 @@ def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Deci
             events.append((oid, stamp, "filled" if price is not None else "cancelled"))
             pending = None
 
-        held = int(position > 0)
-        target, signal = strategy.update(bar.close, held)
-        reasons[signal] += 1
-        # Keep shared risk checks binary. Reserve the rest of the lot in cash.
-        limit = limit_price(bar.close, "SELL" if held else "BUY")
-        lot = position or (size(cash, limit) if limit else 0)
-        reserve = (lot-1)*limit + execution.charge(fee, lot) + lot*limit*rate
-        action = action_for(target, held, held, cash, limit, daily,
-                            next_window=i+1 < len(bars) and bars[i+1].day == bar.day,
-                            fee=reserve)
-        if not bar.volume and target != held:
-            action = "no_volume"
-        if action == "BUY" and not lot:
-            action = "cash"
-        target *= lot
-        if action in ("BUY", "SELL"):
-            daily += 1
-            oid = len(orders) + 1
-            pending = oid, action, limit, lot
-            orders.append((oid, stamp, action, str(limit)))
-            events.append((oid, stamp, "accepted"))
-        if action != "none":
-            reasons[action] += 1
-        decisions.append((stamp, signal, target, action))
+        candle = bar if signals is None else signals.get(bar.end)
+        if candle is not None:
+            held = int(position > 0)
+            target, signal = strategy.update(candle.close, held)
+            reasons[signal] += 1
+            # Keep shared risk checks binary. Reserve the rest of the lot in cash.
+            limit = limit_price(bar.close, "SELL" if held else "BUY")
+            lot = position or (size(cash, limit) if limit else 0)
+            reserve = (lot-1)*limit + execution.charge(fee, lot) + lot*limit*rate
+            overnight = interval == "1d" and name != "hold"
+            available = i+1 < len(bars) and (overnight or bars[i+1].day == bar.day)
+            action = action_for(target, held, held, cash, limit, 0 if overnight else daily,
+                                next_window=available,
+                                fee=reserve)
+            if not bar.volume and target != held:
+                action = "no_volume"
+            if action == "BUY" and not lot:
+                action = "cash"
+            target *= lot
+            if overnight and action in ("BUY", "SELL"):
+                deferred = stamp, action, limit, lot
+            elif action in ("BUY", "SELL"):
+                daily += 1
+                oid = len(orders) + 1
+                pending = oid, action, limit, lot
+                orders.append((oid, stamp, action, str(limit)))
+                events.append((oid, stamp, "accepted"))
+            if action != "none":
+                reasons[action] += 1
+            decisions.append((stamp, signal, target, action))
         equity = cash + position * bar.close
         days[bar.day] = equity
         if equity > 0:
@@ -142,7 +168,7 @@ def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Deci
     matched = buy_and_hold(market_sum / price_sum)
     gross = equity - INITIAL + fees + slippage
     summary = dict(
-        bars=len(bars), first=bars[0].end.isoformat(), last=stamp, gaps=0,
+        bars=len(bars), decision_bars=len(decisions), first=bars[0].end.isoformat(), last=stamp, gaps=0,
         signals=reasons["entry"] + reasons["cross_up"] + reasons["cross_down"],
         rejected=sum(reasons[k] for k in ("cash", "daily_limit", "invalid_tick", "no_next_window", "no_volume")),
         submitted=len(orders), filled=sum(e[2] == "filled" for e in events),
