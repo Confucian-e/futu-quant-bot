@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AAPL 多周期研究 · 90 组回测</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f1;color:#162f35;font:15px/1.6 system-ui;font-variant-numeric:tabular-nums}
+main{max-width:1180px;margin:auto;padding:32px 4vw}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:14px;border-bottom:1px solid #c7d3cd}small,label,summary{color:#456466}
+h1{letter-spacing:-1px;font-size:clamp(24px,4vw,40px);margin:24px 0 8px}h2{font-size:19px;margin:0}
+p{margin:8px 0 16px}section{background:white;border:1px solid #dfe5df;border-radius:15px;padding:20px;margin:18px 0}
+button,select{font:inherit;cursor:pointer;border:1px solid #ccd8d4;border-radius:6px;background:white;color:inherit;padding:6px 12px}
+button[aria-pressed=true]{background:#173f44;color:white;border-color:#173f44}
+nav{justify-content:start;gap:6px}.scroll{overflow:auto}table{border-collapse:separate;border-spacing:4px;width:100%;text-align:right;white-space:nowrap}
+th{font-size:13px;color:#456466;text-align:center}th:first-child{text-align:left}
+td{padding:0}td button{min-width:88px;width:100%;font-weight:600;padding:10px 5px;border:0}
+td button[aria-current=true]{box-shadow:inset 0 0 0 2px #162f35,inset 0 0 0 4px white}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:14px;margin:14px 0}
+strong{display:block;font-size:21px}svg{width:100%;display:block;min-width:540px}summary{cursor:pointer}
+#ledger{max-height:470px;font-size:13px}#ledger th{position:sticky;top:0;background:#14363a;color:white}
+#ledger td,#ledger th{padding:6px 9px}#ledger tr:nth-child(even){background:#f1f5f4}
+code{overflow-wrap:anywhere}footer{font-size:13px;color:#486365}#notes{border-left:3px solid #087e73;padding-left:15px}
+@media(max-width:640px){main{padding:16px 10px}section{padding:12px}td button{min-width:73px;font-size:13px}}
+</style>
+<main>
+<header><b>US.AAPL　 /　 多周期研究</b><small>2023.01.01 — 2026.12.24　 ·　 RTH　 ·　 不复权</small></header>
+<h1>交易周期与成本如何影响回报</h1>
+<p id="notes"></p>
+<section>
+<div class="row"><h2>01　策略与信号周期</h2><select aria-label="指标" id="metric">
+<option value="total_return">累计收益率</option><option value="max_drawdown">最大回撤</option>
+<option value="sharpe">年化夏普</option><option value="matched_excess">同平均市值超额</option>
+<option value="filled">成交次数</option><option value="utilization">平均资金利用率</option></select></div>
+<nav style="margin:14px 0"><button>零成本</button><button>基准 · $0.50 + 2 bp</button><button>压力 · $1 + 5 bp</button></nav>
+<div class="scroll"><table id="grid"></table></div>
+<small id="key"></small>
+</section>
+<section>
+<div class="row"><h2 id="focus"></h2><small>每组独立从 $10,000 开始　 /　 固定 10 股</small></div>
+<div class="stats" id="stats"></div>
+<div class="row"><b>月末累计收益率</b><small style="color:#00776b">━ 所选组合　<span style="color:#69798d">┄ 同成本买入持有</span></small></div>
+<div class="scroll"><svg id="plot" viewBox="0 0 940 254" role="img" aria-label="月末累计收益率折线图"></svg></div>
+<div class="scroll"><table id="costs"></table></div>
+<small id="extra"></small>
+</section>
+<section><details><summary>查看全部 90 组运行明细</summary><div class="scroll" id="ledger"></div></details></section>
+<footer>
+<b>研究口径与限制</b>
+<p>三档成本分别重跑，单边固定费用与滑点为情景假设。资金不足时成交路径会变化。默认指标参数按根数固定，周期变长也会延长回看时间。60 分钟线从开盘起算，收市前最后 30 分钟独立成根。日内收市信号不跨日挂单，日线信号于下一交易日开盘新建委托。HOLD 统一用首根 5 分钟线入场，五列为同一对照。</p>
+<p>下一根 5 分钟线触价按限价全部成交，未计排队和部分成交。每日最多 10 笔，收盘估值，不强制平仓，不含分红、税费和现金利息。回撤按 5 分钟权益计算，折线仅展示月末采样。平均市值匹配使用事后敞口，仅供归因。全期比较属于样本内研究，最高收益组合尚未独立验证。</p>
+<details><summary>核对数据与参数</summary><p id="meta"></p><code id="digest"></code></details>
+</footer></main>
+<script>
+const {rows,digest}=__DATA__;
+const $=id=>document.getElementById(id), tabs=[...document.querySelectorAll('nav button')];
+const names=['SMA','EMA','MACD','RSI','BOLLINGER','HOLD'], periods=['5m','15m','30m','60m','1d'], scenarios=['零成本','基准','压力'];
+let scenario=1, nameKey='MACD', interval='60m';
+const find=(n,t,c=scenario)=>rows.find(r=>r.name===n&&r.interval===t&&r.case===c);
+const fmt=x=>Number(x).toFixed(2), pct=x=>x==null?'—':fmt(parseFloat(x))+'%', usd=x=>'$'+fmt(x);
+const tr=(a,tag='td')=>'<tr>'+a.map(x=>'<'+tag+'>'+x+'</'+tag+'>').join('')+'</tr>';
+function plot(r,h){
+ const a=[0,...Object.values(r.curve)],b=[0,...Object.values(h.curve)];
+ const lo=Math.floor(Math.min(...a,...b)/5)*5,hi=Math.max(5,Math.ceil(Math.max(...a,...b)/5)*5);
+ const x=i=>66+i*852/(a.length-1),y=v=>205-(v-lo)*180/(hi-lo);
+ let html='';
+ for(let i=0;i<=4;i++){
+  const v=lo+i*(hi-lo)/4;
+  html+='<path stroke="#dce6e4" d="M66 '+y(v)+' H918"/><text x="58" text-anchor="end" y="'+(y(v)+4)+'">'+v.toFixed(1)+'%</text>';
+ }
+ for(let i=0;i<4;i++)html+='<text x="'+x(i*12)+'" y="234">'+(2023+i)+'</text>';
+ for(const [values,color,dash] of [[b,'#69798d','6 5'],[a,'#00776b','none']]){
+  html+='<polyline fill="none" stroke="'+color+'" stroke-width="2.6" stroke-dasharray="'+dash+'" points="'+values.map((v,i)=>x(i)+','+y(v)).join(' ')+'"/>';
+ }
+ Object.entries(r.curve).forEach(([m,v],i)=>html+='<circle fill="#00776b" cx="'+x(i+1)+'" cy="'+y(v)+'" r="3"><title>'+m+'　'+fmt(v)+'%</title></circle>');
+ $('plot').innerHTML='<g fill="#546d72" font-size="13">'+html+'</g>';
+}
+function draw(){
+ tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===scenario));
+ const best=rows.filter(r=>r.case===scenario&&r.name!=='HOLD').sort((a,b)=>b.summary.net-a.summary.net)[0];
+ const hold=find('HOLD','5m');
+ $('notes').textContent=scenarios[scenario]+'下，主动策略中 '+best.name+' '+best.interval+' 收益最高，为 '+pct(best.summary.metrics.total_return)+'，最大回撤 '+pct(best.summary.max_drawdown)+'。同期买入持有收益 '+pct(hold.summary.metrics.total_return)+'，最大回撤 '+pct(hold.summary.max_drawdown)+'。';
+ const k=$('metric').value;
+ const grid=$('grid');
+ grid.innerHTML=tr(['策略',...periods],'th');
+ for(const n of names){
+  const row=grid.insertRow();row.insertCell().textContent=n;
+  for(const t of periods){
+   const s=find(n,t).summary,v=parseFloat(s.metrics[k]??s[k]),btn=document.createElement('button');
+   const neutral=['filled','utilization'].includes(k),bad=k==='max_drawdown'||v<0;
+   const scale={filled:5000,sharpe:2,utilization:25,matched_excess:15}[k]||25;
+   btn.style.background='rgba('+(neutral?'56,104,143':bad?'212,91,47':'0,144,113')+','+(.05+.32*Math.min(1,Math.abs(v)/scale))+')';
+   btn.textContent=!Number.isFinite(v)?'—':k==='filled'?v:k==='sharpe'?fmt(v):pct(v);
+   btn.setAttribute('aria-current',n===nameKey&&t===interval);
+   btn.setAttribute('aria-label',n+' '+t+' '+btn.textContent);
+   btn.onclick=()=>{nameKey=n;interval=t;draw();grid.querySelector('[aria-current=true]').focus({preventScroll:true})};
+   row.insertCell().append(btn);
+  }
+ }
+ $('key').textContent='点击格子查看明细。'+(k==='max_drawdown'?'橙色越深，回撤越大。':['filled','utilization'].includes(k)?'蓝色越深，数值越大。':'绿为正，橙为负，深浅表示绝对值。');
+ const r=find(nameKey,interval),s=r.summary,m=s.metrics;
+ $('focus').textContent='02　'+nameKey+' · '+interval+' · '+scenarios[scenario];
+ $('stats').innerHTML=[['净盈亏',usd(s.net)],['累计收益',pct(m.total_return)],['最大回撤',pct(s.max_drawdown)],['年化夏普',m.sharpe??'—'],['成交次数',s.filled],['资金利用率',pct(m.utilization)]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('');
+ plot(r,hold);
+ $('costs').innerHTML=tr(['成本情景','成交','费用 $','滑点 $','净盈亏 $','收益率','最大回撤'],'th')+scenarios.map((label,i)=>{
+  const f=find(nameKey,interval,i).summary;
+  return tr([label,f.filled,fmt(f.fees),fmt(f.slippage),fmt(f.net),pct(f.metrics.total_return),pct(f.max_drawdown)]);
+ }).join('');
+ $('extra').textContent='同平均市值超额 '+pct(m.matched_excess)+'　·　最长连亏 '+m.longest_loss+' 笔　·　最长回撤 '+m.underwater_bars+' 根 5 分钟线　·　运行 '+r.rid;
+}
+tabs.forEach((b,i)=>b.onclick=()=>{scenario=i;draw()});
+$('metric').onchange=draw;
+$('ledger').innerHTML='<table>'+tr(['策略','周期','成本','成交','净盈亏 $','收益率','回撤','运行 ID'],'th')+rows.map(r=>tr([r.name,r.interval,scenarios[r.case],r.summary.filled,fmt(r.summary.net),pct(r.summary.metrics.total_return),pct(r.summary.max_drawdown),r.rid])).join('')+'</table>';
+$('meta').textContent=rows[0].summary.metrics.days+' 个交易日 · '+rows[0].summary.bars+' 根 5 分钟线 · SMA / EMA 5,20 · MACD 12,26,9 · RSI 14,30,70 · 布林带 20,2';
+$('digest').textContent=digest;
+draw();
+</script></html>
