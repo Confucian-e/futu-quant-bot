@@ -37,6 +37,7 @@ def main(argv=None):
     report = commands.add_parser("report", help="查看离线报告", allow_abbrev=False)
     report.add_argument("--run-id", required=True)
     output = report.add_mutually_exclusive_group()
+    output.add_argument("--chart", action="store_true", help="生成本地交互式权益和回撤图")
     output.add_argument("--curve", action="store_true", help="输出逐根权益曲线 CSV")
     output.add_argument("--details", action="store_true", help="列出信号、拒绝和订单结果")
     observe = commands.add_parser("observe", help="只读观察模拟账户", allow_abbrev=False)

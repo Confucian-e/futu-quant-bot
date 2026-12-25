@@ -104,3 +104,23 @@ def test_compare_grid_and_curve(tmp_path, monkeypatch, capsys):
     assert main(["report", "--run-id", rid]) == 0
     assert "年化收益 N/A" in capsys.readouterr().out
     db.close()
+
+
+def test_offline_chart(tmp_path, monkeypatch, capsys):
+    from pathlib import Path
+    from futu_quant_bot.store import save_run
+
+    monkeypatch.chdir(tmp_path)
+    data = bars([100, 99, 98])
+    db = connect()
+    cfg = dict(initial="10000", strategy="<bad>", symbol="US.AAPL", series="5m/RTH/NONE")
+    rid = save_run(db, cfg, data, simulate(data, D(0), name="hold"))
+    assert main(["report", "--run-id", rid, "--chart"]) == 0
+    page = Path(capsys.readouterr().out.strip()).read_text()
+    assert "&lt;bad&gt;" in page and "<bad>" not in page
+    assert '["2025-06-02 09:45", 1, 9998.0, 0.02]' in page
+    assert "https://" not in page and "__POINTS__" not in page
+    with db:
+        db.execute("UPDATE runs SET config=?", (json.dumps(dict(mode="paper")),))
+    assert main(["report", "--run-id", rid, "--chart"]) == 1
+    db.close()

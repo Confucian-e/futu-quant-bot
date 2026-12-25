@@ -47,7 +47,7 @@ def run(args, parser):
     try:
         with closing(store.connect()) as db:
             if args.command == "report":
-                report(db, args.run_id, args.details, args.curve)
+                report(db, args.run_id, args.details, args.curve, args.chart)
                 return 0
             now = current_time()
             key = series_key(args.session)

@@ -2,12 +2,27 @@ import json
 from decimal import Decimal
 
 
-def report(db, run_id, details=False, curve=False):
+def report(db, run_id, details=False, curve=False, chart=False):
     row = db.execute("SELECT config,digest,summary FROM runs WHERE run_id=?", (run_id,)).fetchone()
     if not row:
         raise ValueError("找不到该运行，请核对 run-id 和本地数据库")
     config, digest, summary = row
     cfg, s = json.loads(config), json.loads(summary)
+    if chart:
+        from pathlib import Path
+        from .chart import render
+
+        if "mode" in cfg:
+            raise ValueError("图表仅支持离线回放")
+        page = render(db, run_id, cfg)
+        directory = Path("data/reports")
+        directory.mkdir(parents=True, exist_ok=True)
+        from tempfile import NamedTemporaryFile
+        with NamedTemporaryFile(mode="w", suffix=".html", prefix="replay-", dir=directory,
+                                encoding="utf-8", delete=False) as output:
+            output.write(page)
+        print(output.name)
+        return
     if curve:
         if "mode" in cfg:
             raise ValueError("权益曲线仅支持离线回放")
