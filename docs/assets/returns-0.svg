@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 494" width="960" height="494">
+<title>策略与周期  /  累计账户收益率</title><desc>零成本</desc>
+<rect width="960" height="494" fill="#102333" rx="16"/>
+<g font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif">
+<text x="34" y="39" fill="#75dfca" font-size="15" text-anchor="start">AAPL    /    RTH     •     2023.01 — 2026.12.24</text>
+<text x="34" y="81" fill="#f4f9fc" font-size="28" text-anchor="start">策略与周期  /  累计账户收益率</text>
+<text x="926" y="79" fill="#c3d2dc" font-size="17" text-anchor="end">零成本</text>
+<text x="248" y="128" fill="#b5cbd8" font-size="18" text-anchor="middle">5m</text>
+<text x="399" y="128" fill="#b5cbd8" font-size="18" text-anchor="middle">15m</text>
+<text x="550" y="128" fill="#b5cbd8" font-size="18" text-anchor="middle">30m</text>
+<text x="701" y="128" fill="#b5cbd8" font-size="18" text-anchor="middle">60m</text>
+<text x="852" y="128" fill="#b5cbd8" font-size="18" text-anchor="middle">1d</text>
+<text x="34" y="170" fill="#f4f9fc" font-size="17" text-anchor="start">SMA</text>
+<rect x="176" y="142" width="144" height="43" rx="6" fill="#1e4852"/>
+<text x="248" y="171" fill="#f4f9fc" font-size="21" text-anchor="middle">+2.25%</text>
+<rect x="327" y="142" width="144" height="43" rx="6" fill="#116965"/>
+<text x="399" y="171" fill="#f4f9fc" font-size="21" text-anchor="middle">+13.94%</text>
+<rect x="478" y="142" width="144" height="43" rx="6" fill="#18575a"/>
+<text x="550" y="171" fill="#f4f9fc" font-size="21" text-anchor="middle">+6.58%</text>
+<rect x="629" y="142" width="144" height="43" rx="6" fill="#165d5e"/>
+<text x="701" y="171" fill="#f4f9fc" font-size="21" text-anchor="middle">+9.08%</text>
+<rect x="780" y="142" width="144" height="43" rx="6" fill="#17585b"/>
+<text x="852" y="171" fill="#f4f9fc" font-size="21" text-anchor="middle">+7.26%</text>
+<text x="34" y="219" fill="#f4f9fc" font-size="17" text-anchor="start">EMA</text>
+<rect x="176" y="191" width="144" height="43" rx="6" fill="#1d4b54"/>
+<text x="248" y="220" fill="#f4f9fc" font-size="21" text-anchor="middle">+3.03%</text>
+<rect x="327" y="191" width="144" height="43" rx="6" fill="#0f6d67"/>
+<text x="399" y="220" fill="#f4f9fc" font-size="21" text-anchor="middle">+16.00%</text>
+<rect x="478" y="191" width="144" height="43" rx="6" fill="#18585b"/>
+<text x="550" y="220" fill="#f4f9fc" font-size="21" text-anchor="middle">+7.09%</text>
+<rect x="629" y="191" width="144" height="43" rx="6" fill="#0f6e68"/>
+<text x="701" y="220" fill="#f4f9fc" font-size="21" text-anchor="middle">+16.60%</text>
+<rect x="780" y="191" width="144" height="43" rx="6" fill="#22404d"/>
+<text x="852" y="220" fill="#f4f9fc" font-size="21" text-anchor="middle">+0.60%</text>
+<text x="34" y="268" fill="#f4f9fc" font-size="17" text-anchor="start">MACD</text>
+<rect x="176" y="240" width="144" height="43" rx="6" fill="#623d3c"/>
+<text x="248" y="269" fill="#f4f9fc" font-size="21" text-anchor="middle">-6.80%</text>
+<rect x="327" y="240" width="144" height="43" rx="6" fill="#18575b"/>
+<text x="399" y="269" fill="#f4f9fc" font-size="21" text-anchor="middle">+6.75%</text>
+<rect x="478" y="240" width="144" height="43" rx="6" fill="#126764"/>
+<text x="550" y="269" fill="#f4f9fc" font-size="21" text-anchor="middle">+13.15%</text>
+<rect x="629" y="240" width="144" height="43" rx="6" fill="#0c746b"/>
+<text x="701" y="269" fill="#f4f9fc" font-size="21" text-anchor="middle">+19.40%</text>
+<rect x="780" y="240" width="144" height="43" rx="6" fill="#17595c"/>
+<text x="852" y="269" fill="#f4f9fc" font-size="21" text-anchor="middle">+7.60%</text>
+<text x="34" y="317" fill="#f4f9fc" font-size="17" text-anchor="start">RSI</text>
+<rect x="176" y="289" width="144" height="43" rx="6" fill="#165c5e"/>
+<text x="248" y="318" fill="#f4f9fc" font-size="21" text-anchor="middle">+8.77%</text>
+<rect x="327" y="289" width="144" height="43" rx="6" fill="#18585b"/>
+<text x="399" y="318" fill="#f4f9fc" font-size="21" text-anchor="middle">+7.21%</text>
+<rect x="478" y="289" width="144" height="43" rx="6" fill="#146160"/>
+<text x="550" y="318" fill="#f4f9fc" font-size="21" text-anchor="middle">+10.65%</text>
+<rect x="629" y="289" width="144" height="43" rx="6" fill="#146161"/>
+<text x="701" y="318" fill="#f4f9fc" font-size="21" text-anchor="middle">+10.73%</text>
+<rect x="780" y="289" width="144" height="43" rx="6" fill="#17595c"/>
+<text x="852" y="318" fill="#f4f9fc" font-size="21" text-anchor="middle">+7.48%</text>
+<text x="34" y="366" fill="#f4f9fc" font-size="17" text-anchor="start">BOLLINGER</text>
+<rect x="176" y="338" width="144" height="43" rx="6" fill="#0f6d67"/>
+<text x="248" y="367" fill="#f4f9fc" font-size="21" text-anchor="middle">+15.89%</text>
+<rect x="327" y="338" width="144" height="43" rx="6" fill="#136361"/>
+<text x="399" y="367" fill="#f4f9fc" font-size="21" text-anchor="middle">+11.28%</text>
+<rect x="478" y="338" width="144" height="43" rx="6" fill="#165c5e"/>
+<text x="550" y="367" fill="#f4f9fc" font-size="21" text-anchor="middle">+8.71%</text>
+<rect x="629" y="338" width="144" height="43" rx="6" fill="#1a5358"/>
+<text x="701" y="367" fill="#f4f9fc" font-size="21" text-anchor="middle">+5.35%</text>
+<rect x="780" y="338" width="144" height="43" rx="6" fill="#195559"/>
+<text x="852" y="367" fill="#f4f9fc" font-size="21" text-anchor="middle">+5.99%</text>
+<text x="34" y="415" fill="#f4f9fc" font-size="17" text-anchor="start">HOLD</text>
+<rect x="176" y="387" width="144" height="43" rx="6" fill="#0b786d"/>
+<text x="248" y="416" fill="#f4f9fc" font-size="21" text-anchor="middle">+21.58%</text>
+<rect x="327" y="387" width="144" height="43" rx="6" fill="#0b786d"/>
+<text x="399" y="416" fill="#f4f9fc" font-size="21" text-anchor="middle">+21.58%</text>
+<rect x="478" y="387" width="144" height="43" rx="6" fill="#0b786d"/>
+<text x="550" y="416" fill="#f4f9fc" font-size="21" text-anchor="middle">+21.58%</text>
+<rect x="629" y="387" width="144" height="43" rx="6" fill="#0b786d"/>
+<text x="701" y="416" fill="#f4f9fc" font-size="21" text-anchor="middle">+21.58%</text>
+<rect x="780" y="387" width="144" height="43" rx="6" fill="#0b786d"/>
+<text x="852" y="416" fill="#f4f9fc" font-size="21" text-anchor="middle">+21.58%</text>
+<text x="34" y="467" fill="#b5cbd8" font-size="16" text-anchor="start">初始 $10,000   ·   固定 10 股   ·   HOLD 各列为同一对照</text>
+<text x="926" y="467" fill="#b5cbd8" font-size="16" text-anchor="end">颜色在 ±25% 饱和</text>
+</g></svg>
