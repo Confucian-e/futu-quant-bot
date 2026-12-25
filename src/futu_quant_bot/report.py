@@ -3,7 +3,7 @@ from decimal import Decimal
 
 
 def report(db, run_id, details=False, curve=False, chart=False, by_month=False,
-           monte_carlo=None, seed=None):
+           monte_carlo=None, seed=None, yearly=False):
     row = db.execute("SELECT config,digest,summary FROM runs WHERE run_id=?", (run_id,)).fetchone()
     if not row:
         raise ValueError("找不到该运行，请核对 run-id 和本地数据库")
@@ -15,11 +15,11 @@ def report(db, run_id, details=False, curve=False, chart=False, by_month=False,
             raise ValueError("重采样仅支持离线回放")
         bootstrap(db, run_id, cfg["initial"], monte_carlo, 42 if seed is None else seed)
         return
-    if by_month:
+    if by_month or yearly:
         from .study import monthly
         if "mode" in cfg:
-            raise ValueError("月报仅支持离线回放")
-        monthly(db, run_id, cfg["initial"])
+            raise ValueError("周期报告仅支持离线回放")
+        monthly(db, run_id, cfg["initial"], yearly=yearly)
         return
     if chart:
         from pathlib import Path
@@ -75,6 +75,11 @@ def report(db, run_id, details=False, curve=False, chart=False, by_month=False,
         print("闭合交易 {closed}  胜率 {win_rate}  盈亏比 {payoff}  利润因子 {profit_factor}".format(**m))
         print("{days} 个交易日  年化收益 {annual_return}  夏普 {sharpe}  "
               "索提诺 {sortino}  卡玛 {calmar}".format(**m))
+        if "expectancy" in m:
+            print("最长连续亏损 {longest_loss} 笔  平均闭合盈亏 {expectancy} USD  "
+                  "平均持仓 {mean_holding_bars} 根  最长水下期 {underwater_bars} 根（5 分钟）".format(**m))
+            print("同平均市值基准 {matched_return}  超额 {matched_excess}  "
+                  "盈亏平衡总成本 {breakeven_per_fill} USD/次成交".format(**m))
         print("按 252 日年化，少于 20 日不年化。样本不足、分母为零或基准不可用显示 N/A。")
     print("决策统计", s["reasons"])
     rule = ("买入向下、卖出向上取整，零量不撮合" if cfg.get("execution") in ("limit-v2", "v3")

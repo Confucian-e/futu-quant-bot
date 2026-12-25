@@ -6,7 +6,7 @@ from .domain import STEP
 from .execution import Execution
 from .risk import action_for, limit_price
 from .research import build
-from .metrics import performance
+from .metrics import performance, percent, ratio
 
 INITIAL = Decimal("10000")
 
@@ -42,12 +42,14 @@ def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Deci
             return shares
         return execution.affordable(cash * allocation / 100, price*(1+rate), fee)
 
-    benchmark_qty = size(INITIAL, bars[0].close)
-    first = bars[0].close * benchmark_qty
-    benchmark_fee = execution.charge(fee, benchmark_qty)
-    benchmark = None
-    if benchmark_qty and first * (1+rate) + benchmark_fee <= INITIAL and not any(b.reset for b in bars[1:]):
-        benchmark = (bars[-1].close*benchmark_qty - first - first*rate - benchmark_fee)/INITIAL
+    def buy_and_hold(qty):
+        first = bars[0].close * qty
+        debit = first * (1+rate) + execution.charge(fee, qty)
+        if qty and debit <= INITIAL and not any(b.reset for b in bars[1:]):
+            return (bars[-1].close*qty - debit)/INITIAL
+
+    market_sum = price_sum = Decimal(0)
+    underwater = longest = holding_steps = 0
 
     strategy = build(name, options or {})
     cash = peak = INITIAL
@@ -84,12 +86,14 @@ def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Deci
                 fills.append((oid, lot, str(price), str(charge), str(impact)))
                 slippage += impact
                 if side == "BUY":
+                    entered = i
                     cost = price
                     entry_cost = charge + impact
                     cash -= amount + entry_cost
                     position = lot
                 else:
                     gain = (price-cost)*lot
+                    holding_steps += i - entered
                     realized += gain
                     trades.append(gain - entry_cost - charge - impact)
                     cash += amount - charge - impact
@@ -126,9 +130,17 @@ def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Deci
         days[bar.day] = equity
         if equity > 0:
             exposure += position * bar.close / equity
+        price_sum += bar.close
+        market_sum += position * bar.close
+        underwater = underwater + 1 if equity < peak else 0
+        longest = max(longest, underwater)
         peak = max(peak, equity)
         drawdown = max(drawdown, (peak - equity) / peak)
         positions.append((stamp, position, str(cash), str(equity)))
+    # Full-period comparisons are computed only after every trading decision.
+    benchmark = buy_and_hold(size(INITIAL, bars[0].close))
+    matched = buy_and_hold(market_sum / price_sum)
+    gross = equity - INITIAL + fees + slippage
     summary = dict(
         bars=len(bars), first=bars[0].end.isoformat(), last=stamp, gaps=0,
         signals=reasons["entry"] + reasons["cross_up"] + reasons["cross_down"],
@@ -140,5 +152,11 @@ def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Deci
         reasons=dict(reasons),
         metrics=performance(INITIAL, list(days.values()), drawdown, trades,
                             exposure/len(bars), benchmark),
+    )
+    summary["metrics"].update(
+        underwater_bars=longest, mean_holding_bars=ratio(holding_steps, len(trades)),
+        matched_return=percent(matched),
+        matched_excess=percent((equity-INITIAL)/INITIAL-matched) if matched is not None else None,
+        breakeven_per_fill=ratio(gross, len(fills)) if gross >= 0 else None,
     )
     return Replay(decisions, orders, events, positions, summary, fills)

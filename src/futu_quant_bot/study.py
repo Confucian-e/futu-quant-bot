@@ -53,11 +53,12 @@ def holdout(series, split, cases, fee, shares, slippage, allocation=None, **simu
     return test, cases[best], info
 
 
-def monthly(db, run_id, initial):
+def monthly(db, run_id, initial, *, yearly=False):
     rows = db.execute("SELECT stamp,equity FROM positions WHERE run_id=? ORDER BY stamp", (run_id,))
     balance = Decimal(initial)
-    print("美东月份 | 期初 USD | 期末 USD | 净盈亏 USD | 收益率 | 月内最大回撤")
-    for month, group in groupby(rows, lambda r: datetime.fromisoformat(r[0]).astimezone(NY).strftime("%Y-%m")):
+    period = "%Y" if yearly else "%Y-%m"
+    print("美东年份" if yearly else "美东月份", "| 期初 USD | 期末 USD | 净盈亏 USD | 收益率 | 期内最大回撤")
+    for month, group in groupby(rows, lambda r: datetime.fromisoformat(r[0]).astimezone(NY).strftime(period)):
         opening = peak = balance
         worst = Decimal(0)
         for _, equity in group:

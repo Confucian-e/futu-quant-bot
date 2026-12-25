@@ -22,11 +22,16 @@ def performance(initial, days, drawdown, trades, exposure, benchmark):
         sharpe = ratio(scaled, stdev(returns))
         sortino = ratio(scaled, downside)
         calmar = ratio(annual, drawdown)
+    streak = longest_loss = 0
+    for pnl in trades:
+        streak = streak + 1 if pnl < 0 else 0
+        longest_loss = max(longest_loss, streak)
     wins = [v for v in trades if v > 0]
     losses = [-v for v in trades if v < 0]
     return dict(
         days=len(days), total_return=percent(total), annual_return=percent(annual),
         sharpe=sharpe, sortino=sortino, calmar=calmar, utilization=percent(exposure),
+        longest_loss=longest_loss, expectancy=ratio(sum(trades, D(0)), len(trades)),
         closed=len(trades), win_rate=percent(D(len(wins))/len(trades) if trades else None),
         payoff=ratio(mean(wins), mean(losses)) if wins and losses else None,
         profit_factor=ratio(sum(wins, D(0)), sum(losses)),

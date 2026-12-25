@@ -75,7 +75,7 @@ def run(args, parser):
                 return 0
             if args.command == "report":
                 report(db, args.run_id, args.details, args.curve, args.chart, args.monthly,
-                       args.monte_carlo, args.seed)
+                       args.monte_carlo, args.seed, args.yearly)
                 return 0
             now = current_time()
             key = series_key(args.session)

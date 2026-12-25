@@ -54,6 +54,7 @@ def main(argv=None):
     output = report.add_mutually_exclusive_group()
     output.add_argument("--monte-carlo", type=int, metavar="N", help="日收益重采样次数")
     report.add_argument("--seed", type=int, help="重采样种子，默认 42")
+    output.add_argument("--yearly", action="store_true", help="按美东年份汇总权益变化")
     output.add_argument("--monthly", action="store_true", help="按美东月份汇总权益变化")
     output.add_argument("--chart", action="store_true", help="生成本地交互式权益和回撤图")
     output.add_argument("--curve", action="store_true", help="输出逐根权益曲线 CSV")

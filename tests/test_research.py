@@ -149,3 +149,33 @@ def test_causal_decisions_and_cost_reconciliation(name):
     assert D(s["slippage"]) == turnover * D(".0002")
     assert D(s["fees"]) == len(filled) * D(".5")
     assert D(s["net"]) == D(s["realized"]) + D(s["unrealized"]) - D(s["fees"]) - D(s["slippage"])
+
+
+def test_duration_exposure_and_breakeven():
+    run = simulate(bars([100, 90, 110]), D(1), name="hold", shares=3)
+    m = run.summary["metrics"]
+    # 600 dollar-bars of exposure / 300 dollar-bars per share = 2 shares.
+    assert m["matched_return"] == "0.190000%"
+    assert m["matched_excess"] == "0.100000%"
+    assert m["breakeven_per_fill"] == "30.0000"
+    assert m["underwater_bars"] == 1
+    assert m["mean_holding_bars"] is None and m["expectancy"] is None
+    loss = simulate(bars([100]*20+[101, 99, 99, 98]), D(1)).summary["metrics"]
+    assert loss["mean_holding_bars"] == "2.0000"
+    assert loss["expectancy"] == "-4.0000" and loss["longest_loss"] == 1
+    assert loss["breakeven_per_fill"] is None
+
+
+def test_loss_streak_resets_on_flat():
+    m = performance(D(100), [D(100)], D(0), list(map(D, [-3,-2,0,-1,1])), D(0), None)
+    assert m["longest_loss"] == 2 and m["expectancy"] == "-1.0000"
+
+
+def test_yearly_uses_new_york_and_carries_balance(tmp_path, capsys):
+    from futu_quant_bot.study import monthly
+    db = connect(tmp_path/"year.db")
+    db.executemany("INSERT INTO positions VALUES('r',?,0,'0',?)", [
+        ("2025-01-01T00:15:00+00:00", "110"), ("2025-01-02T17:00:00+00:00", "99")])
+    monthly(db, "r", "100", yearly=True)
+    assert capsys.readouterr().out.splitlines()[-1] == "2025 | 110 | 99 | -11 | -10.000000% | 10.000000%"
+    db.close()
