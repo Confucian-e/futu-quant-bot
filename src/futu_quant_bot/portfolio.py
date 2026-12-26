@@ -103,7 +103,7 @@ class RiskPolicy:
             raise ValueError("确认天数需为 1–20，横盘仓位需介于下跌和上涨档之间（41–99）")
 
 
-def risk_schedule(calendar, first, policy=RiskPolicy()):
+def risk_schedule(calendar, first, policy=RiskPolicy(), *, states=None):
     """The opening budget uses only closes available at the preceding close."""
     if first < regimes.PERIOD + 1:
         raise ValueError("SPY 状态预热不足")
@@ -112,7 +112,10 @@ def risk_schedule(calendar, first, policy=RiskPolicy()):
     streak = 0
     for i in range(first, len(calendar)):
         window = calendar[i-regimes.PERIOD-1:i]
-        state, change, vol = regimes.classify([b.close for b in window])
+        if states is None:
+            state, change, vol = regimes.classify([b.close for b in window])
+        else:
+            state, change, vol = states[i]
         trend, volatility = state.split("·")
         signal = D(".2") if volatility == "高波" else {
             "上涨": D(1), "横盘": D(policy.sideways_weight)/100, "下跌": D(".4")
@@ -251,6 +254,9 @@ def load(db, symbols, start, end, now):
 def run(args, parser):
     from .portfolio_chart import render
 
+    if args.sensitivity and (args.walk_forward or args.dynamic_risk or args.confirm_days is not None
+                             or args.sideways_weight is not None):
+        parser.error("--sensitivity 使用预设参数网格，不能同时指定滚动窗口或手动风险策略")
     if args.walk_forward:
         if args.dynamic_risk or args.confirm_days is not None or args.sideways_weight is not None:
             parser.error("--walk-forward 使用固定候选集，不能同时指定手动动态仓位参数")
@@ -275,6 +281,12 @@ def run(args, parser):
         with closing(sqlite3.connect("file:data/bot.sqlite3?mode=ro", uri=True)) as db:
             db.execute("BEGIN")
             data, digests = load(db, args.symbols, start, end, datetime.now(UTC))
+        if args.sensitivity:
+            from .sensitivity import study, export
+            result = study(data, args.symbols, settings, digests)
+            print(f"共同验证 {result['start']} 至 {result['end']}，共 {result['days']} 个交易日")
+            print(export(result))
+            return 0
         if args.walk_forward:
             from .walk_forward import evaluate, public_summary
             result = evaluate(data, args.symbols, settings, *args.walk_forward)

@@ -9,10 +9,17 @@ from .study import folds
 POLICIES = {f"{n}d_{w}": RiskPolicy(n, w) for n, w in product((1, 3), (70, 90))}
 
 
-def select(training, symbols, settings, warmup):
+def schedules(calendar, warmup, policies):
+    # Classification is identical across policies. Keep the cache local to this slice.
+    states = {i: regimes.classify([b.close for b in calendar[i-regimes.PERIOD-1:i]])
+              for i in range(warmup, len(calendar))}
+    for key, policy in policies.items():
+        yield key, risk_schedule(calendar, warmup, policy, states=states)
+
+
+def select(training, symbols, settings, warmup, policies=POLICIES):
     scores = {}
-    for key, policy in POLICIES.items():
-        signals = risk_schedule(training[SPY], warmup, policy)
+    for key, signals in schedules(training[SPY], warmup, policies):
         run = simulate(training, symbols, "equal", settings, first=warmup, schedule=signals)
         scores[key] = dict(sharpe=run["ratios"]["sharpe"], total=run["summary"]["total"],
                            max_drawdown=run["summary"]["max_drawdown"], fills=run["summary"]["fills"])
@@ -21,7 +28,7 @@ def select(training, symbols, settings, warmup):
     return dict(selected=winner, fallback=not ranked, scores=scores)
 
 
-def evaluate(data, symbols, settings, train, test):
+def evaluate(data, symbols, settings, train, test, *, policies=POLICIES):
     universe = validate(data, symbols)
     if train < 20 or test < 1:
         raise ValueError("训练至少 20 个交易日，验证至少 1 个交易日")
@@ -32,14 +39,14 @@ def evaluate(data, symbols, settings, train, test):
         offset = j*test
         # Slice before ranking. No validation prices enter the training engine.
         training = {s: data[s][offset:offset+warmup+train] for s in universe}
-        choice = select(training, symbols, settings, warmup)
+        choice = select(training, symbols, settings, warmup, policies)
         records.append(dict(train_start=str(window[0].day), train_end=str(window[train-1].day),
                             start=str(split), end=str(window[-1].day), **choice))
 
     count = len(records)*test
     sample = {s: data[s][train:train+warmup+count] for s in universe}
     # Track each policy's causal confirmation state even when it is not selected.
-    signals = {k: risk_schedule(sample[SPY], warmup, p) for k,p in POLICIES.items()}
+    signals = dict(schedules(sample[SPY], warmup, policies))
     active = {}
     for i in range(warmup, warmup+count):
         key = records[(i-warmup)//test]["selected"]
@@ -56,7 +63,7 @@ def evaluate(data, symbols, settings, train, test):
             record.setdefault("returns", {})[key] = closing/opening-1
             opening = closing
     walk = dict(train=train, test=test, warmup=warmup, skipped=len(calendar)-warmup-train-count,
-                criterion="max_sharpe_4dp_first_tie", policies={k:vars(v) for k,v in POLICIES.items()},
+                criterion="max_sharpe_4dp_first_tie", policies={k:vars(v) for k,v in policies.items()},
                 folds=records)
     return dict(symbols=sorted(symbols), settings=vars(settings), runs=runs,
                 correlation=correlations(sample, universe, warmup), walk=walk,

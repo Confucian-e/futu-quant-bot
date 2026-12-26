@@ -214,3 +214,17 @@ uv run python -m futu_quant_bot portfolio --symbol US.AAPL,US.QQQ,US.SPY --start
 - 选定的规则在整个下一段锁定，仓位仍按每日 SPY 信号变化。所有候选从首次验证开始独立跟踪确认状态，每日只读取前收盘及更早信息。切换规则时采用新规则当时的生效目标，目标变化或到达定期调仓日才交易。跨段保留实际持仓、现金和权益峰值。每段收益基于上段期末权益，首段从初始现金起算。
 - 窗口每次推进一个验证期。已结束的验证数据可以进入后续训练。末尾不完整窗口跳过。四个方案严格使用相同验证日期，相关矩阵仅覆盖这些日期。
 - 本地 index.html 展示训练评分和验证收益。portfolio.json 含逐日信号、委托和权益。walk.json 和 walk.svg 仅含汇总与组合曲线，见[研究笔记 08](research/walk.md)。
+
+## M13 参数敏感性与稳定性热力图
+
+```bash
+uv run python -m futu_quant_bot portfolio --symbol US.AAPL,US.QQQ,US.SPY --start 2023-01-01 --end 2026-12-24 --sensitivity
+```
+
+使用已有 RTH 缓存。可调整初始资金、成本、基础调仓频率和权重上限。此命令自行设置参数网格，不能同时传 --walk-forward、--dynamic-risk、--confirm-days 或 --sideways-weight。
+
+- 预热为 max(20, lookback) + 1 日。预留最长 378 日训练后，从末日向前取尽可能多的完整 126 日区块，保证所有窗口起止日一致。默认至少需要 525 个完整交易日。短训练期只取各轮验证前最近的对应天数。
+- 动态等权的确认天数按 1、2、3、4、5 排列，每行横盘仓位按 50%、60%、70%、80%、90% 排列。固定规则各自连续回放。滚动组每轮分别在 25 组中按训练 Sharpe 选参，同分按上述顺序，全部缺失回退到 1 日 / 70%。另按 63 日验证长度重跑原四候选，保持第一阶段同分规则。
+- 训练窗口为 126、252、378 日，验证期为 21、63、126 日。验证账户跨轮保留现金、持仓及权益峰值。分段收益以每 126 日末权益相对上段末权益计算，第一段从初始资金开始。分段收益连乘还原累计收益。
+- 输出目录包含本地 index.html、fixed.svg、rolling.svg 和 sensitivity.json。JSON 的 fixed 和 rolling 记录每格指标，blocks 按 block_ends 排列，folds 包含每轮训练评分和选择。original_at_63 保存四候选对照。
+- 上下左右相邻格分别只改变一个参数。gap 为本格与可用邻格 Sharpe 差的绝对值均值，不含对角线。每格可用邻居数记作 neighbors。本格无 Sharpe 或无可用邻居时留空。详见[研究笔记 09](research/sensitivity.md)。

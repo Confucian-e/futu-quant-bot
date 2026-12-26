@@ -22,6 +22,8 @@ Across eleven independent 63-session windows, choosing among 245 parameter sets 
 
 [Study 04](docs/research/market.md) compares SPY and QQQ as reference series, then replays AAPL with a filter on new entries.
 
+[Study 09](docs/research/sensitivity.md) maps sensitivity across 25 fixed policies and nine rolling windows over the same 504 sessions.
+
 [Study 08](docs/research/walk.md) compares rolling policy selection with fixed rules, equal weights and SPY over 11 walk-forward windows.
 
 [Study 07](docs/research/confirmation.md) compares confirmation delays and sideways exposure across four risk policies.

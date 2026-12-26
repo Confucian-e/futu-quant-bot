@@ -18,6 +18,7 @@
 | M12 第二阶段 | [动态风险管理](research/risk.md) | 完成 SPY 分档、固定仓位对照及分段复核 |
 | M12 第三阶段 | [仓位确认与机会成本](research/confirmation.md) | 完成四组参数对比、分段复核和风险调整后收益分析 |
 | M13 第一阶段 | [Walk-forward 滚动验证](research/walk.md) | 完成 252 日训练、63 日验证及跨窗口连续账户对照 |
+| M13 第二阶段 | [参数敏感性与稳定性热力图](research/sensitivity.md) | 完成共同区间验证、相邻差和候选集对照 |
 
 ## 接下来优先验证什么
 

@@ -1,0 +1,250 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 802" width="1060" height="802">
+<title>固定规则 · 纵轴确认天数，横轴横盘仓位</title><rect width="100%" height="100%" rx="18" fill="#f4f7fa"/>
+<g font-family="Arial,PingFang SC,sans-serif" fill="#18394e" text-anchor="middle">
+<text x="530" y="39" font-size="23" font-weight="bold">固定规则 · 纵轴确认天数，横轴横盘仓位</text>
+<text x="530" y="68">2024-12-20 至 2026-12-24　·　504 个交易日　·　各图独立着色，深色表示数值较优</text>
+<text x="276" y="112" font-size="19" font-weight="bold">Sharpe ↑</text>
+<text x="132.0" y="143">50%</text>
+<text x="216.0" y="143">60%</text>
+<text x="300.0" y="143">70%</text>
+<text x="384.0" y="143">80%</text>
+<text x="468.0" y="143">90%</text>
+<text x="56" y="183">1 日</text>
+<rect x="90.0" y="156" width="80.0" height="42" rx="6" fill="#084a45"/>
+<text x="130.0" y="183" fill="#ffffff">1.0055</text>
+<rect x="174.0" y="156" width="80.0" height="42" rx="6" fill="#16685e"/>
+<text x="214.0" y="183" fill="#ffffff">0.9341</text>
+<rect x="258.0" y="156" width="80.0" height="42" rx="6" fill="#16685e"/>
+<text x="298.0" y="183" fill="#ffffff">0.8909</text>
+<rect x="342.0" y="156" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="382.0" y="183" fill="#ffffff">0.7841</text>
+<rect x="426.0" y="156" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="466.0" y="183" fill="#ffffff">0.7736</text>
+<text x="56" y="229">2 日</text>
+<rect x="90.0" y="202" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="130.0" y="229" fill="#ffffff">0.8495</text>
+<rect x="174.0" y="202" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="214.0" y="229" fill="#ffffff">0.7903</text>
+<rect x="258.0" y="202" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="298.0" y="229" fill="#17384a">0.7563</text>
+<rect x="342.0" y="202" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="382.0" y="229" fill="#17384a">0.6837</text>
+<rect x="426.0" y="202" width="80.0" height="42" rx="6" fill="#b7e0d7"/>
+<text x="466.0" y="229" fill="#17384a">0.6403</text>
+<text x="56" y="275">3 日</text>
+<rect x="90.0" y="248" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="130.0" y="275" fill="#17384a">0.7377</text>
+<rect x="174.0" y="248" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="214.0" y="275" fill="#17384a">0.6814</text>
+<rect x="258.0" y="248" width="80.0" height="42" rx="6" fill="#b7e0d7"/>
+<text x="298.0" y="275" fill="#17384a">0.6717</text>
+<rect x="342.0" y="248" width="80.0" height="42" rx="6" fill="#e1f1ee"/>
+<text x="382.0" y="275" fill="#17384a">0.5399</text>
+<rect x="426.0" y="248" width="80.0" height="42" rx="6" fill="#b7e0d7"/>
+<text x="466.0" y="275" fill="#17384a">0.5872</text>
+<text x="56" y="321">4 日</text>
+<rect x="90.0" y="294" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="130.0" y="321" fill="#17384a">0.7379</text>
+<rect x="174.0" y="294" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="214.0" y="321" fill="#17384a">0.6847</text>
+<rect x="258.0" y="294" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="298.0" y="321" fill="#17384a">0.6979</text>
+<rect x="342.0" y="294" width="80.0" height="42" rx="6" fill="#b7e0d7"/>
+<text x="382.0" y="321" fill="#17384a">0.6081</text>
+<rect x="426.0" y="294" width="80.0" height="42" rx="6" fill="#b7e0d7"/>
+<text x="466.0" y="321" fill="#17384a">0.5897</text>
+<text x="56" y="367">5 日</text>
+<rect x="90.0" y="340" width="80.0" height="42" rx="6" fill="#b7e0d7"/>
+<text x="130.0" y="367" fill="#17384a">0.6488</text>
+<rect x="174.0" y="340" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="214.0" y="367" fill="#17384a">0.7508</text>
+<rect x="258.0" y="340" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="298.0" y="367" fill="#ffffff">0.7938</text>
+<rect x="342.0" y="340" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="382.0" y="367" fill="#ffffff">0.7817</text>
+<rect x="426.0" y="340" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="466.0" y="367" fill="#ffffff">0.7932</text>
+<text x="796" y="112" font-size="19" font-weight="bold">相邻 Sharpe 平均绝对差 ↓</text>
+<text x="652.0" y="143">50%</text>
+<text x="736.0" y="143">60%</text>
+<text x="820.0" y="143">70%</text>
+<text x="904.0" y="143">80%</text>
+<text x="988.0" y="143">90%</text>
+<text x="576" y="183">1 日</text>
+<rect x="610.0" y="156" width="80.0" height="42" rx="6" fill="#e1f1ee"/>
+<text x="650.0" y="183" fill="#17384a">0.1137</text>
+<rect x="694.0" y="156" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="734.0" y="183" fill="#17384a">0.0861</text>
+<rect x="778.0" y="156" width="80.0" height="42" rx="6" fill="#b7e0d7"/>
+<text x="818.0" y="183" fill="#17384a">0.0949</text>
+<rect x="862.0" y="156" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="902.0" y="183" fill="#ffffff">0.0726</text>
+<rect x="946.0" y="156" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="986.0" y="183" fill="#ffffff">0.0719</text>
+<text x="576" y="229">2 日</text>
+<rect x="610.0" y="202" width="80.0" height="42" rx="6" fill="#e1f1ee"/>
+<text x="650.0" y="229" fill="#17384a">0.1090</text>
+<rect x="694.0" y="202" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="734.0" y="229" fill="#17384a">0.0865</text>
+<rect x="778.0" y="202" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="818.0" y="229" fill="#17384a">0.0814</text>
+<rect x="862.0" y="202" width="80.0" height="42" rx="6" fill="#b7e0d7"/>
+<text x="902.0" y="229" fill="#17384a">0.0900</text>
+<rect x="946.0" y="202" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="986.0" y="229" fill="#17384a">0.0766</text>
+<text x="576" y="275">3 日</text>
+<rect x="610.0" y="248" width="80.0" height="42" rx="6" fill="#16685e"/>
+<text x="650.0" y="275" fill="#ffffff">0.0561</text>
+<rect x="694.0" y="248" width="80.0" height="42" rx="6" fill="#16685e"/>
+<text x="734.0" y="275" fill="#ffffff">0.0446</text>
+<rect x="778.0" y="248" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="818.0" y="275" fill="#ffffff">0.0631</text>
+<rect x="862.0" y="248" width="80.0" height="42" rx="6" fill="#b7e0d7"/>
+<text x="902.0" y="275" fill="#17384a">0.0978</text>
+<rect x="946.0" y="248" width="80.0" height="42" rx="6" fill="#084a45"/>
+<text x="986.0" y="275" fill="#ffffff">0.0343</text>
+<text x="576" y="321">4 日</text>
+<rect x="610.0" y="294" width="80.0" height="42" rx="6" fill="#16685e"/>
+<text x="650.0" y="321" fill="#ffffff">0.0475</text>
+<rect x="694.0" y="294" width="80.0" height="42" rx="6" fill="#084a45"/>
+<text x="734.0" y="321" fill="#ffffff">0.0340</text>
+<rect x="778.0" y="294" width="80.0" height="42" rx="6" fill="#16685e"/>
+<text x="818.0" y="321" fill="#ffffff">0.0563</text>
+<rect x="862.0" y="294" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="902.0" y="321" fill="#17384a">0.0875</text>
+<rect x="946.0" y="294" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="986.0" y="321" fill="#17384a">0.0748</text>
+<text x="576" y="367">5 日</text>
+<rect x="610.0" y="340" width="80.0" height="42" rx="6" fill="#b7e0d7"/>
+<text x="650.0" y="367" fill="#17384a">0.0956</text>
+<rect x="694.0" y="340" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="734.0" y="367" fill="#ffffff">0.0704</text>
+<rect x="778.0" y="340" width="80.0" height="42" rx="6" fill="#16685e"/>
+<text x="818.0" y="367" fill="#ffffff">0.0503</text>
+<rect x="862.0" y="340" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="902.0" y="367" fill="#ffffff">0.0657</text>
+<rect x="946.0" y="340" width="80.0" height="42" rx="6" fill="#e1f1ee"/>
+<text x="986.0" y="367" fill="#17384a">0.1075</text>
+<text x="276" y="456" font-size="19" font-weight="bold">累计收益 ↑</text>
+<text x="132.0" y="487">50%</text>
+<text x="216.0" y="487">60%</text>
+<text x="300.0" y="487">70%</text>
+<text x="384.0" y="487">80%</text>
+<text x="468.0" y="487">90%</text>
+<text x="56" y="527">1 日</text>
+<rect x="90.0" y="500" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="130.0" y="527" fill="#ffffff">16.59%</text>
+<rect x="174.0" y="500" width="80.0" height="42" rx="6" fill="#16685e"/>
+<text x="214.0" y="527" fill="#ffffff">18.50%</text>
+<rect x="258.0" y="500" width="80.0" height="42" rx="6" fill="#16685e"/>
+<text x="298.0" y="527" fill="#ffffff">18.97%</text>
+<rect x="342.0" y="500" width="80.0" height="42" rx="6" fill="#16685e"/>
+<text x="382.0" y="527" fill="#ffffff">18.98%</text>
+<rect x="426.0" y="500" width="80.0" height="42" rx="6" fill="#084a45"/>
+<text x="466.0" y="527" fill="#ffffff">20.34%</text>
+<text x="56" y="573">2 日</text>
+<rect x="90.0" y="546" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="130.0" y="573" fill="#17384a">13.83%</text>
+<rect x="174.0" y="546" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="214.0" y="573" fill="#17384a">15.35%</text>
+<rect x="258.0" y="546" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="298.0" y="573" fill="#ffffff">15.85%</text>
+<rect x="342.0" y="546" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="382.0" y="573" fill="#ffffff">16.23%</text>
+<rect x="426.0" y="546" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="466.0" y="573" fill="#ffffff">16.39%</text>
+<text x="56" y="619">3 日</text>
+<rect x="90.0" y="592" width="80.0" height="42" rx="6" fill="#b7e0d7"/>
+<text x="130.0" y="619" fill="#17384a">12.06%</text>
+<rect x="174.0" y="592" width="80.0" height="42" rx="6" fill="#b7e0d7"/>
+<text x="214.0" y="619" fill="#17384a">13.34%</text>
+<rect x="258.0" y="592" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="298.0" y="619" fill="#17384a">14.01%</text>
+<rect x="342.0" y="592" width="80.0" height="42" rx="6" fill="#b7e0d7"/>
+<text x="382.0" y="619" fill="#17384a">12.62%</text>
+<rect x="426.0" y="592" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="466.0" y="619" fill="#17384a">15.28%</text>
+<text x="56" y="665">4 日</text>
+<rect x="90.0" y="638" width="80.0" height="42" rx="6" fill="#b7e0d7"/>
+<text x="130.0" y="665" fill="#17384a">12.05%</text>
+<rect x="174.0" y="638" width="80.0" height="42" rx="6" fill="#b7e0d7"/>
+<text x="214.0" y="665" fill="#17384a">13.39%</text>
+<rect x="258.0" y="638" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="298.0" y="665" fill="#17384a">14.63%</text>
+<rect x="342.0" y="638" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="382.0" y="665" fill="#17384a">14.67%</text>
+<rect x="426.0" y="638" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="466.0" y="665" fill="#17384a">15.40%</text>
+<text x="56" y="711">5 日</text>
+<rect x="90.0" y="684" width="80.0" height="42" rx="6" fill="#e1f1ee"/>
+<text x="130.0" y="711" fill="#17384a">10.41%</text>
+<rect x="174.0" y="684" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="214.0" y="711" fill="#17384a">14.61%</text>
+<rect x="258.0" y="684" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="298.0" y="711" fill="#ffffff">17.04%</text>
+<rect x="342.0" y="684" width="80.0" height="42" rx="6" fill="#16685e"/>
+<text x="382.0" y="711" fill="#ffffff">18.92%</text>
+<rect x="426.0" y="684" width="80.0" height="42" rx="6" fill="#084a45"/>
+<text x="466.0" y="711" fill="#ffffff">21.11%</text>
+<text x="796" y="456" font-size="19" font-weight="bold">最大日末回撤 ↓</text>
+<text x="652.0" y="487">50%</text>
+<text x="736.0" y="487">60%</text>
+<text x="820.0" y="487">70%</text>
+<text x="904.0" y="487">80%</text>
+<text x="988.0" y="487">90%</text>
+<text x="576" y="527">1 日</text>
+<rect x="610.0" y="500" width="80.0" height="42" rx="6" fill="#084a45"/>
+<text x="650.0" y="527" fill="#ffffff">9.43%</text>
+<rect x="694.0" y="500" width="80.0" height="42" rx="6" fill="#16685e"/>
+<text x="734.0" y="527" fill="#ffffff">11.45%</text>
+<rect x="778.0" y="500" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="818.0" y="527" fill="#ffffff">12.94%</text>
+<rect x="862.0" y="500" width="80.0" height="42" rx="6" fill="#b7e0d7"/>
+<text x="902.0" y="527" fill="#17384a">15.01%</text>
+<rect x="946.0" y="500" width="80.0" height="42" rx="6" fill="#e1f1ee"/>
+<text x="986.0" y="527" fill="#17384a">16.71%</text>
+<text x="576" y="573">2 日</text>
+<rect x="610.0" y="546" width="80.0" height="42" rx="6" fill="#084a45"/>
+<text x="650.0" y="573" fill="#ffffff">9.39%</text>
+<rect x="694.0" y="546" width="80.0" height="42" rx="6" fill="#16685e"/>
+<text x="734.0" y="573" fill="#ffffff">11.35%</text>
+<rect x="778.0" y="546" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="818.0" y="573" fill="#ffffff">12.82%</text>
+<rect x="862.0" y="546" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="902.0" y="573" fill="#17384a">14.83%</text>
+<rect x="946.0" y="546" width="80.0" height="42" rx="6" fill="#e1f1ee"/>
+<text x="986.0" y="573" fill="#17384a">16.73%</text>
+<text x="576" y="619">3 日</text>
+<rect x="610.0" y="592" width="80.0" height="42" rx="6" fill="#084a45"/>
+<text x="650.0" y="619" fill="#ffffff">9.71%</text>
+<rect x="694.0" y="592" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="734.0" y="619" fill="#ffffff">11.88%</text>
+<rect x="778.0" y="592" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="818.0" y="619" fill="#ffffff">13.11%</text>
+<rect x="862.0" y="592" width="80.0" height="42" rx="6" fill="#b7e0d7"/>
+<text x="902.0" y="619" fill="#17384a">15.94%</text>
+<rect x="946.0" y="592" width="80.0" height="42" rx="6" fill="#e1f1ee"/>
+<text x="986.0" y="619" fill="#17384a">17.38%</text>
+<text x="576" y="665">4 日</text>
+<rect x="610.0" y="638" width="80.0" height="42" rx="6" fill="#084a45"/>
+<text x="650.0" y="665" fill="#ffffff">9.43%</text>
+<rect x="694.0" y="638" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="734.0" y="665" fill="#ffffff">11.75%</text>
+<rect x="778.0" y="638" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="818.0" y="665" fill="#ffffff">12.88%</text>
+<rect x="862.0" y="638" width="80.0" height="42" rx="6" fill="#b7e0d7"/>
+<text x="902.0" y="665" fill="#17384a">15.54%</text>
+<rect x="946.0" y="638" width="80.0" height="42" rx="6" fill="#e1f1ee"/>
+<text x="986.0" y="665" fill="#17384a">17.01%</text>
+<text x="576" y="711">5 日</text>
+<rect x="610.0" y="684" width="80.0" height="42" rx="6" fill="#084a45"/>
+<text x="650.0" y="711" fill="#ffffff">9.25%</text>
+<rect x="694.0" y="684" width="80.0" height="42" rx="6" fill="#16685e"/>
+<text x="734.0" y="711" fill="#ffffff">10.42%</text>
+<rect x="778.0" y="684" width="80.0" height="42" rx="6" fill="#16685e"/>
+<text x="818.0" y="711" fill="#ffffff">11.33%</text>
+<rect x="862.0" y="684" width="80.0" height="42" rx="6" fill="#348475"/>
+<text x="902.0" y="711" fill="#ffffff">12.66%</text>
+<rect x="946.0" y="684" width="80.0" height="42" rx="6" fill="#83c8bc"/>
+<text x="986.0" y="711" fill="#17384a">13.77%</text>
+</g></svg>

@@ -101,3 +101,74 @@ def test_published_walk():
     for key, outcome in published["summaries"].items():
         factor = prod(1+D(f["returns"][key]) for f in walk["folds"])
         assert abs(factor-1-D(outcome["total"])) < D("1e-20")
+
+
+def test_sensitivity_common_dates_and_scores(tmp_path, monkeypatch):
+    from futu_quant_bot import sensitivity as s
+
+    monkeypatch.chdir(tmp_path)
+    args = dict(trains=(20, 25), tests=(5, 10))
+    data = history(71)
+    result = s.study(data, SYMBOLS, p.Settings(), {}, **args)
+    assert result["days"] == 20 and result["start"] == str(data[p.SPY][-20].day)
+    assert len(result["fixed"]) == 25 and len(result["rolling"]) == 4
+    for row in result["rolling"]:
+        assert row["folds"][0]["start"] == result["start"]
+        assert row["folds"][-1]["end"] == result["end"]
+        assert len(row["folds"])*row["test"] == 20
+        assert all(f["train_end"] < f["start"] for f in row["folds"])
+    assert result == s.study({k:v[5:] for k,v in data.items()}, SYMBOLS, p.Settings(), {}, **args) | {
+        "source_days":71, "source_start":str(data[p.SPY][0].day)}
+    page = s.export(result)
+    assert page.read_text().count("<svg") == 2
+    for group in ("fixed","rolling"):
+        ElementTree.parse(page.with_name(group+".svg"))
+    with pytest.raises(ValueError, match="共同验证区间不足"):
+        s.study(history(55), SYMBOLS, p.Settings(), {}, **args)
+
+
+def test_neighbor_gap_excludes_diagonals_and_missing():
+    from futu_quant_bot.sensitivity import neighbors
+
+    grid = {(0,0):dict(sharpe="1"), (1,0):dict(sharpe=".6"),
+            (0,1):dict(sharpe=None), (1,1):dict(sharpe="1.2")}
+    neighbors(grid, (0,1), (0,1))
+    assert grid[0,0]["gap"] == D(".4")
+    assert grid[1,0]["gap"] == D(".5")
+    assert grid[0,1]["gap"] is None
+
+
+def test_sensitivity_flat_fallback_and_conflicting_cli():
+    from futu_quant_bot import sensitivity as s
+
+    result = s.study(history(61, flat=True), SYMBOLS, p.Settings(fee=D(0), bps=D(0)),
+                     {}, trains=(20,), tests=(20,))
+    fold = result["rolling"][0]["folds"][0]
+    assert fold["fallback"] and fold["selected"] == "1d_70"
+    assert "—" in s.heatmap(result,"fixed")
+    for option in ("--walk-forward 252 63", "--dynamic-risk", "--sideways-weight 90"):
+        with pytest.raises(SystemExit) as exc:
+            main(["portfolio","--symbol",",".join(SYMBOLS),"--start","2023-01-01",
+                  "--end","2026-12-24","--sensitivity",*option.split()])
+        assert exc.value.code == 2
+
+
+def test_published_sensitivity_reconciles():
+    from futu_quant_bot import sensitivity as s
+
+    docs = Path(__file__).resolve().parents[1]/"docs"
+    r = json.loads((docs/"research/sensitivity.json").read_text())
+    assert r["digests"] == json.loads((docs/"research/walk.json").read_text())["digests"]
+    assert r["days"] == 504 and len(r["original_at_63"]) == 3
+    for group, size in (("fixed",25),("rolling",9)):
+        assert len(r[group]) == size
+        assert (docs/f"assets/sensitivity-{group}.svg").read_text() == s.heatmap(r, group)
+        for row in r[group]:
+            assert abs(prod(1+D(v) for v in row["blocks"])-1-D(row["total"])) < D("1e-20")
+    for row in r["rolling"]:
+        assert row["folds"][0]["start"] == r["start"]
+        assert row["folds"][-1]["end"] == r["end"]
+        assert abs(prod(1+D(f["total"]) for f in row["folds"])-1-D(row["total"])) < D("1e-20")
+        for fold in row["folds"]:
+            assert list(fold["scores"]) == r["policy_order"]
+            assert fold["selected"] == max(fold["scores"],key=lambda k:D(fold["scores"][k]))

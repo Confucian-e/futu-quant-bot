@@ -90,6 +90,7 @@ def main(argv=None):
     portfolio.add_argument("--max-weight", default="100", help="单标的目标权重上限（百分比）")
     portfolio.add_argument("--confirm-days", type=int, help="动态仓位连续确认交易日数，默认 1")
     portfolio.add_argument("--sideways-weight", type=int, help="横盘目标仓位百分比，默认 70")
+    portfolio.add_argument("--sensitivity", action="store_true", help="比较动态等权参数和滚动窗口，生成稳定性热力图")
     portfolio.add_argument("--walk-forward", type=int, nargs=2, metavar=("TRAIN", "TEST"),
                            help="滚动选择动态等权参数，按交易日指定训练与验证期")
     portfolio.add_argument("--dynamic-risk", action="store_true", help="同时比较按 SPY 前 20 日状态控制总仓位的方案")
