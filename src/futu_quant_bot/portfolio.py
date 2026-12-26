@@ -1,0 +1,214 @@
+"""Offline long-only portfolios. Orders use prior closes and settle against one cash ledger."""
+import json
+import sqlite3
+from contextlib import closing
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime
+from decimal import Decimal as D, InvalidOperation
+from itertools import pairwise
+from pathlib import Path
+from statistics import correlation, stdev
+from tempfile import mkdtemp
+
+from . import bars, store
+from .timeframes import aggregate
+
+SPY = "US.SPY"
+METHODS = ("equal", "inverse", "spy")
+
+
+@dataclass(frozen=True)
+class Settings:
+    initial: D = D("10000")
+    fee: D = D("0.50")
+    bps: D = D("2")
+    cap: D = D("1")
+    lookback: int = 20
+    frequency: str = "monthly"
+
+    def __post_init__(self):
+        if (not all(v.is_finite() for v in (self.initial, self.fee, self.bps, self.cap))
+                or not 0 < self.initial <= 10**10 or not 0 <= self.fee < self.initial
+                or not 0 <= self.bps < 10000 or not 0 < self.cap <= 1
+                or not 2 <= self.lookback <= 252 or self.frequency not in ("monthly", "quarterly")):
+            raise ValueError("检查资金、费用、滑点、目标权重上限和回看期（2–252 日）")
+
+
+def returns(prices):
+    return [b.close/a.close-1 for a, b in pairwise(prices)]
+
+
+def weights(history, cap, inverse):
+    # Freeze capped names, then redistribute only among the remaining names.
+    if cap*len(history) < 1:
+        raise ValueError("权重上限过低，无法分配 100% 目标权重")
+    scores = {}
+    for name, window in history.items():
+        vol = stdev(returns(window)) if inverse else D(1)
+        if not vol:
+            raise ValueError(f"{name} 历史波动率为零，无法计算逆波动率")
+        scores[name] = 1/vol
+    result = {}
+    while scores:
+        budget = 1-sum(result.values())
+        total = sum(scores.values())
+        proposal = {s: budget*v/total for s, v in scores.items()}
+        limited = [s for s, w in proposal.items() if w > cap]
+        if not limited:
+            result.update(proposal)
+            break
+        for s in limited:
+            result[s] = cap
+            del scores[s]
+    return result
+
+
+def rebalance(cash, held, target, opening, settings):
+    """Sell before buying. Reduce unaffordable buys in sorted symbol order."""
+    events = []
+    rate = settings.bps/10000
+    for symbol in sorted(held, key=lambda s: (target[s] > held[s], s)):
+        delta = target[symbol]-held[symbol]
+        if not delta:
+            continue
+        bar = opening[symbol]
+        price = bar.open
+        qty = delta
+        if not bar.volume:
+            qty = 0
+        elif delta > 0:
+            affordable = max(0, int((cash-settings.fee)/(price*(1+rate))))
+            qty = min(delta, affordable)
+        elif cash-delta*price*(1-rate) < settings.fee:
+            qty = 0
+        commission = settings.fee if qty else D(0)
+        slippage = abs(qty)*price*rate
+        cash -= qty*price + commission + slippage
+        held[symbol] += qty
+        if cash < 0 or held[symbol] < 0:
+            raise ValueError("调仓后余额或持仓异常")
+        events.append(dict(symbol=symbol, requested=delta, filled=qty, price=price,
+                           fee=commission, slippage=slippage, cash=cash,
+                           status="filled" if qty == delta else "cash" if bar.volume else "volume"))
+    return cash, events
+
+
+def simulate(data, symbols, method, cfg):
+    names = [SPY] if method == "spy" else sorted(symbols)
+    held = dict.fromkeys(names, 0)
+    cash = peak = cfg.initial
+    drawdown = turnover = fees = impact = D(0)
+    daily, events, plans = [], [], []
+    period = None
+    peak_day = trough = recovery = worst_peak = None
+    calendar = data[SPY]
+    for i in range(cfg.lookback+1, len(calendar)):
+        day = calendar[i].day
+        month = day.year, (day.month-1)//(3 if cfg.frequency == "quarterly" else 1)
+        if period is None or (method != "spy" and period != month):
+            period = month
+            history = {s: data[s][i-cfg.lookback-1:i] for s in names}
+            w = {SPY: D(1)} if method == "spy" else weights(history, cfg.cap, method == "inverse")
+            previous = {s: history[s][-1].close for s in names}
+            nav = cash + sum(held[s]*previous[s] for s in names)
+            target = {s: int(nav*w[s]/previous[s]) for s in names}
+            plans.append(dict(as_of=str(calendar[i-1].day), day=str(day), weights=w, target=target))
+            cash, changes = rebalance(cash, held, target, {s: data[s][i] for s in names}, cfg)
+            for item in changes:
+                fees += item["fee"]
+                impact += item["slippage"]
+                turnover += abs(item["filled"])*item["price"]
+                events.append(dict(day=str(day), **item))
+        equity = cash + sum(held[s]*data[s][i].close for s in names)
+        if equity <= 0:
+            raise ValueError("账户权益已耗尽，无法计算风险指标")
+        if equity >= peak:
+            if trough and recovery is None:
+                recovery = str(day)
+            peak, peak_day = equity, str(day)
+        dd = 1-equity/peak
+        if dd > drawdown:
+            drawdown, worst_peak, trough, recovery = dd, peak_day or "initial", str(day), None
+        daily.append(dict(day=str(day), cash=cash, shares=held.copy(), equity=equity, drawdown=dd))
+    if not daily:
+        raise ValueError("回放区间不足，至少需要回看期再加两个交易日")
+    path = [cfg.initial] + [d["equity"] for d in daily]
+    changes = [b/a-1 for a, b in pairwise(path)]
+    summary = dict(net=path[-1]-cfg.initial, total=path[-1]/cfg.initial-1, max_drawdown=drawdown,
+                   annual_vol=stdev(changes)*D(252).sqrt() if len(changes) >= 20 else None,
+                   peak_day=worst_peak, trough_day=trough, recovery_day=recovery,
+                   fees=fees, slippage=impact, turnover_usd=turnover,
+                   fills=sum(bool(e["filled"]) for e in events),
+                   reduced=sum(e["filled"] != e["requested"] for e in events),
+                   cash_fraction=sum(d["cash"]/d["equity"] for d in daily)/len(daily))
+    return dict(summary=summary, daily=daily, orders=events, plans=plans)
+
+
+def compare(data, symbols, settings):
+    if len(symbols) < 2 or len(set(symbols)) != len(symbols):
+        raise ValueError("组合至少需要两个不同的标的")
+    universe = sorted(set(symbols) | {SPY})
+    dates = [b.end for b in data[SPY]]
+    if any(a >= b for a, b in pairwise(dates)):
+        raise ValueError("交易日重复或乱序")
+    for s in universe:
+        if [b.end for b in data[s]] != dates:
+            raise ValueError(f"{s} 与基准日期未对齐")
+    runs = {m: simulate(data, symbols, m, settings) for m in METHODS}
+    # Ex-post diagnostics only. Include the first invested day's overnight change.
+    daily = {s: list(map(float, returns(data[s][settings.lookback:]))) for s in universe}
+    variable = {s for s in universe if len(set(daily[s])) > 1}
+    matrix = {s: {t: correlation(daily[s], daily[t]) if s in variable and t in variable else None
+                  for t in universe} for s in universe}
+    return dict(symbols=sorted(symbols), settings=vars(settings), runs=runs, correlation=matrix)
+
+
+def load(db, symbols, start, end, now):
+    expected = bars.windows(start, end, now)
+    data, digests = {}, {}
+    for symbol in sorted(set(symbols) | {SPY}):
+        values = store.load_bars(db, symbol, expected)
+        if [b.end for b in values] != expected:
+            raise ValueError(f"{symbol} RTH 行情不完整，请执行 coverage 并补齐缓存")
+        if any(b.reset for b in values):
+            raise ValueError(f"{symbol} 含公司行动，请分段研究")
+        digests[symbol] = store.digest_bars(values)
+        data[symbol] = list(aggregate(values, "1d"))
+        # Preserve first-window volume for the open-fill eligibility check.
+        first = {}
+        for b in values:
+            first.setdefault(b.day, b)
+        data[symbol] = [replace(b, volume=first[b.day].volume) for b in data[symbol]]
+    return data, digests
+
+
+def run(args, parser):
+    from .portfolio_chart import render
+
+    try:
+        settings = Settings(D(args.initial), D(args.fee), D(args.slippage_bps),
+                            D(args.max_weight)/100, args.lookback, args.rebalance)
+        start, end = date.fromisoformat(args.start), date.fromisoformat(args.end)
+        if start > end or len(args.symbols) < 2 or settings.cap*len(args.symbols) < 1:
+            parser.error("日期、组合标的数量或权重上限无效")
+    except (ValueError, InvalidOperation, OverflowError):
+        parser.error("请检查日期、资金、费用、滑点、最大权重百分比及回看期")
+    try:
+        with closing(sqlite3.connect("file:data/bot.sqlite3?mode=ro", uri=True)) as db:
+            db.execute("BEGIN")
+            data, digests = load(db, args.symbols, start, end, datetime.now(UTC))
+        result = compare(data, args.symbols, settings)
+        result.update(digests=digests, start=args.start, end=args.end, version="portfolio-v1")
+        page = render(result)
+        Path("data/reports").mkdir(parents=True, exist_ok=True)
+        folder = Path(mkdtemp(prefix="portfolio-", dir="data/reports"))
+        (folder/"portfolio.json").write_text(json.dumps(result, default=str, indent=2), encoding="utf-8")
+        (folder/"index.html").write_text(page, encoding="utf-8")
+        for name, r in result["runs"].items():
+            s = r["summary"]
+            print(f"{name}  收益 {s['total']:.2%}  最大回撤 {s['max_drawdown']:.2%}  成交 {s['fills']}")
+        print(folder/"index.html")
+        return 0
+    except (OSError, sqlite3.Error, ValueError, ArithmeticError) as exc:
+        print("离线组合回放失败", exc)
+        return 1

@@ -79,6 +79,16 @@ def main(argv=None):
             sub.add_argument("--platform-fee", default="0", help="每笔平台费 USD")
             sub.add_argument("--participation", help="单笔最多占成交窗口总量的百分比")
             sub.add_argument("--fee", default="0", help="每次成交费用（美元）")
+    portfolio = commands.add_parser("portfolio", help="共享现金的离线组合与 SPY 基准", allow_abbrev=False)
+    portfolio.add_argument("--symbol", required=True, help="逗号分隔 2–20 个美股标的")
+    portfolio.add_argument("--start", required=True)
+    portfolio.add_argument("--end", required=True)
+    portfolio.add_argument("--initial", default="10000")
+    portfolio.add_argument("--fee", default="0.50")
+    portfolio.add_argument("--slippage-bps", default="2")
+    portfolio.add_argument("--lookback", type=int, default=20)
+    portfolio.add_argument("--max-weight", default="100", help="单标的目标权重上限（百分比）")
+    portfolio.add_argument("--rebalance", choices=("monthly","quarterly"), default="monthly")
     experiments = commands.add_parser("experiments", help="离线实验统计与汇总导出", allow_abbrev=False)
     experiments.add_argument("--batch")
     experiments.add_argument("--export", choices=("csv", "json", "sqlite"))
@@ -120,7 +130,7 @@ def main(argv=None):
         return 0
     if hasattr(args, "port") and not 1 <= args.port <= 65535:
         parser.error("端口范围为 1–65535")
-    if args.command == "replay":
+    if args.command in ("replay", "portfolio"):
         args.symbols = args.symbol.split(",")
         if len(set(args.symbols)) != len(args.symbols) or len(args.symbols) > 20:
             parser.error("最多 20 个不重复的标的")
@@ -128,6 +138,9 @@ def main(argv=None):
             not re.fullmatch(r"US\.[A-Z]{1,6}(?:[.-][A-Z])?", item)
             for item in getattr(args, "symbols", [args.symbol])):
         parser.error("请使用美股代码，例如 US.AAPL")
+    if args.command == "portfolio":
+        from .portfolio import run
+        return run(args, parser)
     if args.command in ("observe", "paper"):
         account = account_id(parser)
         if account is None:

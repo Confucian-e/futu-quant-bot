@@ -14,6 +14,7 @@
 | M10 | 批量存储、交易复盘、[MACD 稳健性](research/macd.md) | 已完成 245 组扫描、11 轮验证和 9 组成交压力测试 |
 | M11 | [单标的趋势与波动归因](research/regimes.md) | 完成 AAPL 六策略逐日核对 |
 | M11 第二阶段 | [ETF 参照、暂停买入实验与跨标的对照](research/market.md) | 已完成 AAPL、SPY、QQQ 样本内研究，保留原在线策略 |
+| M12 | [共享资金组合与风险分析](research/portfolio.md) | 完成三标的月度、季度和目标权重上限对比 |
 
 ## 接下来优先验证什么
 

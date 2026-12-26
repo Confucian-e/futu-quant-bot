@@ -22,6 +22,8 @@ Across eleven independent 63-session windows, choosing among 245 parameter sets 
 
 [Study 04](docs/research/market.md) compares SPY and QQQ as reference series, then replays AAPL with a filter on new entries.
 
+[Study 05](docs/research/portfolio.md) compares equal and inverse-volatility weights in a shared cash account against SPY buy-and-hold.
+
 ## Try a synthetic round trip
 
 On macOS with uv and Python 3.12, run from the repository root.

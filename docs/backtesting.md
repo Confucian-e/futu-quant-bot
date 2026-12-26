@@ -74,7 +74,7 @@ uv run python -m futu_quant_bot replay --symbol US.AAPL,US.MSFT --start 2025-06-
 uv run python -m futu_quant_bot dashboard --limit 100
 ```
 
-仅 replay 支持逗号分隔的标的列表，最多 20 个。先分别 fetch 所有标的。运行前检查全部行情，每个标的独立分配初始资金与风控额度，不合并为组合收益。大量标的或长时间段建议分批运行。
+replay 支持逗号分隔的标的列表，最多 20 个。先分别 fetch 所有标的。运行前检查全部行情，每个标的独立分配初始资金与风控额度，不合并为组合收益。大量标的或长时间段建议分批运行。
 
 dashboard 生成可在浏览器打开的本地 HTML 快照，支持搜索和列排序，最多列出最近 1000 条离线记录。文件位于 data/reports，包含回测结果和运行 ID。只读取离线回放，不包含账户信息和在线记录。
 
@@ -157,3 +157,27 @@ ATR14 以参照标的价格为单位，使用最高价与昨收的较大值减�
 计算参考 [TA-Lib ATR](https://github.com/TA-Lib/ta-lib/blob/main/src/ta_func/ta_ATR.c) 和 [TA-Lib ADX](https://github.com/TA-Lib/ta-lib/blob/main/src/ta_func/ta_ADX.c)。初始窗口以本项目上述约定为准。
 
 [研究笔记 04 · ETF 状态归因与暂停买入实验](research/market.md)
+
+## M12 共享资金组合
+
+`replay` 对各标的分配独立账户。`portfolio` 在每个方案内共用现金，同时输出等权、逆波动率、SPY 买入持有三个方案。只读本地 SQLite，不启动 OpenD，不写入模拟交易账本。
+
+```bash
+uv run python -m futu_quant_bot portfolio --symbol US.AAPL,US.QQQ,US.SPY --start 2023-01-01 --end 2026-12-24
+uv run python -m futu_quant_bot portfolio --symbol US.AAPL,US.QQQ,US.SPY --start 2023-01-01 --end 2026-12-24 --rebalance quarterly --max-weight 40
+```
+
+| 参数 | 默认 | 说明 |
+|---|---|---|
+| --symbol | 必填 | 2–20 个不同美股代码。即使不配置 SPY，也要为基准准备 SPY 缓存 |
+| --initial | 10000 | 每种方案的初始美元现金 |
+| --rebalance | monthly | monthly 按月，quarterly 按自然季度 |
+| --lookback | 20 | 2–252 个日收益，初始建仓需额外两个交易日 |
+| --max-weight | 100 | 单标的目标上限，单位为百分比。上限乘标的数量至少为 100 |
+| --fee、--slippage-bps | 0.50、2 | 每笔实际成交固定美元费及单边滑点基点 |
+
+- 使用 RTH 数据。缺失 5 分钟窗口、区间含股本变化标记或调仓时遇到零波动率时拒绝生成结果。先用 coverage 检查每个标的。
+- 预热后首次建仓，之后每个新周期首个交易日开盘调仓。按前收盘权益计算目标金额，超过上限的标的先锁定权重，其余按原比例重新分配。目标股数向下取整，权重上限不保证盘中市值占比始终低于上限。
+- 首个 5 分钟窗口零量则跳过。卖出先于买入，每侧按代码排序。开盘跳空导致资金不足时缩小买量或跳过，绝不增加原计划股数。SPY 对照不受组合上限约束，仅首次建仓。所有方案期末保留持仓。
+- 命令输出独立的本地 HTML 路径，滑块可查看每日现金、股数和权益。同目录 portfolio.json 含配置、摘要、每日快照、调仓目标和逐笔现金变化。requested 和 filled 为带方向股数，负数代表卖出。相关矩阵为投资期收盘收益的事后统计，恒定序列显示缺失。年化波动率使用账户日收益样本标准差乘 √252，少于 20 天不展示。
+- 本地明细含成交价格，请勿提交到公开仓库。[研究笔记 05](research/portfolio.md)仅展示汇总和收益曲线。
