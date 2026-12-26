@@ -32,7 +32,7 @@ uv run python -m futu_quant_bot doctor --symbol US.AAPL
 - 退出码 1 表示连接、登录、权限、时段识别、快照或账户检查未通过。端口未监听时先检查 OpenD 是否已启动。未知表示无法确认，不能据此判断账户缺失。
 - 退出码 2 表示参数或本地账户 ID 格式错误。运行 `uv run python -m futu_quant_bot doctor --help` 查看参数。
 - 美股权限只读取 SDK 的 `UserInfoField.QOTRIGHT`。NO 表示无权限，BMP 不支持订阅。快照和权限等级均不能证明实时订阅成功。`doctor` 不发起订阅，所以不会单独批准进入 paper。
-- 只统计拥有 US 市场权限、状态为 ACTIVE 的 SIMULATE / STOCK_AND_OPTION 账户。不设置 `FUTU_SIM_ACC_ID` 时统计全部候选，不自动选择。若有多个候选，在本机 shell 中设置该变量为目标模拟账户的数字 ID 后重试。可以用 `unset FUTU_SIM_ACC_ID` 恢复统计全部候选。程序不输出账户 ID，也不读取 .env 文件。
+- 只统计拥有 US 市场权限、状态为 ACTIVE 的 SIMULATE / STOCK_AND_OPTION 账户。不设置 `FUTU_SIM_ACC_ID` 时统计全部候选，不自动选择。终端环境变量优先，未设置时从当前工作目录的 `.env` 读取同名配置。要恢复统计全部候选，请同时取消终端变量并移除文件中的对应行。程序不输出账户 ID。
 
 ## SDK 核对记录
 

@@ -63,7 +63,8 @@ def test_queue_overflow(feed):
     assert not consumer.session.db.execute("SELECT * FROM decisions").fetchall()
 
 
-def test_missing_account(monkeypatch):
+def test_missing_account(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("FUTU_SIM_ACC_ID", raising=False)
     with pytest.raises(SystemExit) as exc:
         main(["observe", "--symbol", "US.AAPL"])

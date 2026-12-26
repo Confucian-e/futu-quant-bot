@@ -2,9 +2,35 @@ import argparse
 import os
 import re
 from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
 
 from .adapters.futu import HOST, probe
 from .sessions import MODES
+
+
+def account_id(parser):
+    """Read only the account setting. Never execute or export .env contents."""
+    key = "FUTU_SIM_ACC_ID"
+    value = os.getenv(key)
+    if value is None:
+        try:
+            lines = Path(".env").read_text(encoding="utf-8-sig").splitlines()
+        except FileNotFoundError:
+            return None
+        except (OSError, UnicodeError):
+            parser.error("无法读取当前目录的 .env，请检查权限和编码")
+        for line in lines:
+            name, _, raw = line.strip().removeprefix("export ").partition("=")
+            if name.strip() != key:
+                continue
+            if value is not None:
+                parser.error(".env 中 FUTU_SIM_ACC_ID 重复")
+            value = raw.partition("#")[0].strip()
+            if len(value) >= 2 and value[0] in ("'", '"') and value[0] == value[-1]:
+                value = value[1:-1]
+    if value is not None and (not re.fullmatch("[1-9][0-9]{0,19}", value) or int(value) >= 2**64):
+        parser.error("请在环境变量或 .env 中设置有效的 FUTU_SIM_ACC_ID")
+    return value
 
 
 def main(argv=None):
@@ -90,8 +116,8 @@ def main(argv=None):
             for item in getattr(args, "symbols", [args.symbol])):
         parser.error("请使用美股代码，例如 US.AAPL")
     if args.command in ("observe", "paper"):
-        account = os.getenv("FUTU_SIM_ACC_ID", "")
-        if not re.fullmatch("[1-9][0-9]{0,19}", account) or int(account) >= 2**64:
+        account = account_id(parser)
+        if account is None:
             parser.error("请在本机设置有效的 FUTU_SIM_ACC_ID")
         from .engine import run
         from .domain import Halt
@@ -107,16 +133,13 @@ def main(argv=None):
         from .commands import run
 
         return run(args, parser)
-    target = os.getenv("FUTU_SIM_ACC_ID")
-    if target is not None and not re.fullmatch("[1-9][0-9]*", target):
-        doctor.error("FUTU_SIM_ACC_ID 必须为正整数，或取消设置以统计全部候选")
-
+    target = account_id(doctor)
     try:
         print(f"SDK futu-api {version('futu-api')}")
     except PackageNotFoundError:
         print("缺少 futu-api，请运行 uv sync --locked")
         return 1
-    result = probe(args.symbol, args.port)
+    result = probe(args.symbol, args.port, target)
     print(f"OpenD {HOST}:{args.port}  {result.gateway}")
     print(f"行情登录  {result.quote_login}    交易登录  {result.trade_login}")
     print(f"美股时段  {result.market}")

@@ -18,7 +18,8 @@ ARGS = ["doctor", "--symbol", "US.AAPL"]
 
 
 @pytest.fixture
-def sdk(monkeypatch):
+def sdk(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("FUTU_SIM_ACC_ID", raising=False)
     quote = Mock(spec_set=["get_global_state", "get_user_info", "get_market_snapshot", "close"])
     quote.get_global_state.return_value = 0, dict(
@@ -39,8 +40,8 @@ def sdk(monkeypatch):
         TrdAccStatus=SimpleNamespace(ACTIVE="ACTIVE"),
     )
 
-    def inspect(symbol, port):
-        return futu.inspect_gateway(fake, symbol, port, os.getenv("FUTU_SIM_ACC_ID"))
+    def inspect(symbol, port, target):
+        return futu.inspect_gateway(fake, symbol, port, target)
 
     monkeypatch.setattr(cli, "probe", inspect)
     yield fake, quote, trade
@@ -139,3 +140,27 @@ def test_timeout(monkeypatch, capsys):
     monkeypatch.setattr(futu.subprocess, "run", Mock(side_effect=futu.subprocess.TimeoutExpired([], 20)))
     assert cli.main(ARGS) == 1
     assert "超时" in capsys.readouterr().out
+
+
+def test_dotenv_account(sdk, tmp_path, capsys):
+    (tmp_path / ".env").write_text('FUTU_SIM_ACC_ID="123456789" # local\nOTHER=ignored')
+    sdk[2].get_acc_list.return_value = 0, table(ACCOUNT, dict(ACCOUNT, acc_id=999999999))
+    assert cli.main(ARGS) == 0
+    out = capsys.readouterr().out
+    assert "（指定 ID）" in out and "123456789" not in out
+    assert "FUTU_SIM_ACC_ID" not in os.environ
+
+
+def test_env_overrides_file(sdk, tmp_path, monkeypatch):
+    (tmp_path / ".env").write_text("FUTU_SIM_ACC_ID=999999999")
+    monkeypatch.setenv("FUTU_SIM_ACC_ID", "123456789")
+    assert cli.main(ARGS) == 0
+
+
+@pytest.mark.parametrize("value", ["invalid", "123\nFUTU_SIM_ACC_ID=456", ""])
+def test_invalid_dotenv_stops_before_gateway(sdk, tmp_path, value):
+    (tmp_path / ".env").write_text("FUTU_SIM_ACC_ID=" + value)
+    with pytest.raises(SystemExit) as exc:
+        cli.main(ARGS)
+    assert exc.value.code == 2
+    sdk[0].OpenQuoteContext.assert_not_called()

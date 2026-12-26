@@ -6,12 +6,11 @@
 
 ## 在线观察
 
-在项目根目录打开 zsh 终端，输入与你的美股股票模拟账户对应的 OpenAPI `acc_id`，不要输入牛牛号、登录密码或交易密码。下面的 read 命令会隐藏输入，按回车结束。请勿将账户 ID 写入仓库。用 `--once` 验证账户、持仓、资金和订阅，省略它则持续观察，按 Ctrl-C 退出。
+在项目根目录的本地 `.env` 中写入一行 `FUTU_SIM_ACC_ID=你的模拟账户数字ID`，将等号右边替换为美股股票模拟账户的 OpenAPI acc_id。使用 `chmod 600 .env` 限制读取权限。不要写入登录密码、交易密码或令牌，也不要提交此文件。
+
+从项目根目录运行。doctor、observe、paper 优先使用终端环境变量，未设置时只读取当前目录 `.env` 中的账户 ID。文件无法开启下单。用 `--once` 验证账户、持仓、资金和订阅，省略它则持续观察，按 Ctrl-C 退出。
 
 ```zsh
-read -rs "FUTU_SIM_ACC_ID?美股模拟账户 acc_id: "
-echo
-export FUTU_SIM_ACC_ID
 uv run python -m futu_quant_bot observe --symbol US.AAPL --once
 uv run python -m futu_quant_bot observe --symbol US.AAPL
 # 如需同时观察盘前和盘后，改用下面这条命令
@@ -34,7 +33,7 @@ uv run python -m futu_quant_bot paper --symbol US.AAPL --enable-paper-orders
 - 委托为模拟环境的 DAY 限价单，使用信号收盘价，报价步长必须为 0.01 美元，买入向下、卖出向上取整。到下一窗口结束仍未完成时请求撤余单。Ctrl-C 会停止新单并尝试撤销和确认本程序的未结订单，不自动卖出已有持仓。
 - 进程锁和订单账本保存在项目的 `data/` 中。不要跨副本运行同一账户，不要删除账本规避风控。程序在提交前持久化唯一意图，推送仅触发指定模拟账户的重新查询，按累计成交量和均价更新。重启时核对当前委托、历史订单和持仓，不自动重发状态不明的订单。发现外部订单、持仓差异、撤单未确认或账本冲突时，先在富途 App 核对，不要反复启动。
 - 终端会显示 run_id。用 `uv run python -m futu_quant_bot report --run-id RUN_ID --details` 对照 App 中的订单尾号、成交、撤单及持仓。报告基于已确认成交，估值取最后一次决策的收盘价，费用未知。采样回撤用可用现金和该标的市值计算，会受到冻结资金影响。
-- 已通过假网关测试。首次接入实际模拟账户时，需要在所选交易时段验证推送与成交结果。账户 ID 只在本机设置，完成后可运行 `unset FUTU_SIM_ACC_ID`。
+- 已通过假网关测试。首次接入实际模拟账户时，需要在所选交易时段验证推送与成交结果。运行 `unset FUTU_SIM_ACC_ID` 仅取消终端覆盖，下次会恢复使用本地文件。
 
 SDK 参考 [订阅](https://openapi.futunn.com/futu-api-doc/quote/sub.html)、[模拟交易](https://openapi.futunn.com/futu-api-doc/qa/trade.html)、[下单](https://openapi.futunn.com/futu-api-doc/trade/place-order.html)、[改单撤单](https://openapi.futunn.com/futu-api-doc/trade/modify-order.html)、[订单查询](https://openapi.futunn.com/futu-api-doc/trade/get-order-list.html) 和 [历史订单](https://openapi.futunn.com/futu-api-doc/trade/get-history-order-list.html)。
 

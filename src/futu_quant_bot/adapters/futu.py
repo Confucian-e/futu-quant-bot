@@ -129,7 +129,7 @@ def inspect_gateway(sdk, symbol, port, target):
     return result
 
 
-def probe(symbol, port):
+def probe(symbol, port, target=None):
     try:
         with socket.create_connection((HOST, port), timeout=2):
             pass
@@ -142,6 +142,7 @@ def probe(symbol, port):
     try:
         child = subprocess.run(
             [sys.executable, "-m", __name__, symbol, str(port)],
+            env=dict(os.environ, FUTU_SIM_ACC_ID=target) if target is not None else None,
             capture_output=True, timeout=20, check=True,
         )
         return Result(**json.loads(child.stdout))
