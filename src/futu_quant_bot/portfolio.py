@@ -188,16 +188,30 @@ def simulate(data, symbols, method, cfg, *, first=None, schedule=None):
                 daily=daily, orders=events, plans=plans)
 
 
-def compare(data, symbols, settings, *, dynamic=False, policy=None):
+def validate(data, symbols):
     if len(symbols) < 2 or len(set(symbols)) != len(symbols):
         raise ValueError("组合至少需要两个不同的标的")
     universe = sorted(set(symbols) | {SPY})
     dates = [b.end for b in data[SPY]]
-    if any(a >= b for a, b in pairwise(dates)):
+    if any(a.day >= b.day for a, b in pairwise(data[SPY])):
         raise ValueError("交易日重复或乱序")
     for s in universe:
         if [b.end for b in data[s]] != dates:
             raise ValueError(f"{s} 与基准日期未对齐")
+    return universe
+
+
+def correlations(data, universe, first):
+    # Ex-post diagnostics only. Include the first invested day's overnight change.
+    daily = {s: list(map(float, returns(data[s][first-1:]))) for s in universe}
+    variable = {s for s in universe if len(set(daily[s])) > 1}
+    matrix = {s: {t: correlation(daily[s], daily[t]) if s in variable and t in variable else None
+                  for t in universe} for s in universe}
+    return matrix
+
+
+def compare(data, symbols, settings, *, dynamic=False, policy=None):
+    universe = validate(data, symbols)
     first = max(settings.lookback, regimes.PERIOD if dynamic else 0) + 1
     runs = {m: simulate(data, symbols, m, settings, first=first) for m in METHODS}
     extra = {}
@@ -211,11 +225,7 @@ def compare(data, symbols, settings, *, dynamic=False, policy=None):
         for method in ("equal", "inverse"):
             runs["dynamic_"+method] = simulate(data, symbols, method, settings,
                                                 first=first, schedule=schedule)
-    # Ex-post diagnostics only. Include the first invested day's overnight change.
-    daily = {s: list(map(float, returns(data[s][first-1:]))) for s in universe}
-    variable = {s for s in universe if len(set(daily[s])) > 1}
-    matrix = {s: {t: correlation(daily[s], daily[t]) if s in variable and t in variable else None
-                  for t in universe} for s in universe}
+    matrix = correlations(data, universe, first)
     return dict(symbols=sorted(symbols), settings=vars(settings), runs=runs, correlation=matrix, **extra)
 
 
@@ -241,6 +251,11 @@ def load(db, symbols, start, end, now):
 def run(args, parser):
     from .portfolio_chart import render
 
+    if args.walk_forward:
+        if args.dynamic_risk or args.confirm_days is not None or args.sideways_weight is not None:
+            parser.error("--walk-forward 使用固定候选集，不能同时指定手动动态仓位参数")
+        if args.walk_forward[0] < 20 or args.walk_forward[1] < 1:
+            parser.error("训练至少 20 个交易日，验证至少 1 个交易日")
     if not args.dynamic_risk and (args.confirm_days is not None or args.sideways_weight is not None):
         parser.error("确认天数和横盘仓位需要 --dynamic-risk")
     try:
@@ -260,14 +275,27 @@ def run(args, parser):
         with closing(sqlite3.connect("file:data/bot.sqlite3?mode=ro", uri=True)) as db:
             db.execute("BEGIN")
             data, digests = load(db, args.symbols, start, end, datetime.now(UTC))
-        result = compare(data, args.symbols, settings, dynamic=args.dynamic_risk,
-                         policy=policy if args.dynamic_risk else None)
-        result.update(digests=digests, start=args.start, end=args.end, version="portfolio-risk-v2" if args.dynamic_risk else "portfolio-v1")
+        if args.walk_forward:
+            from .walk_forward import evaluate, public_summary
+            result = evaluate(data, args.symbols, settings, *args.walk_forward)
+            version = "portfolio-walk-v1"
+        else:
+            result = compare(data, args.symbols, settings, dynamic=args.dynamic_risk,
+                             policy=policy if args.dynamic_risk else None)
+            version = "portfolio-risk-v2" if args.dynamic_risk else "portfolio-v1"
+        result.update(digests=digests, start=args.start, end=args.end, version=version)
         page = render(result)
         Path("data/reports").mkdir(parents=True, exist_ok=True)
         folder = Path(mkdtemp(prefix="portfolio-", dir="data/reports"))
         (folder/"portfolio.json").write_text(json.dumps(result, default=str, indent=2), encoding="utf-8")
         (folder/"index.html").write_text(page, encoding="utf-8")
+        if args.walk_forward:
+            from .portfolio_chart import curves
+            summary = json.dumps(public_summary(result), default=str, indent=2)
+            (folder/"walk.json").write_text(summary, encoding="utf-8")
+            (folder/"walk.svg").write_text(curves(result), encoding="utf-8")
+            for row in result["walk"]["folds"]:
+                print(f"验证 {row['start']} 至 {row['end']}  {row['selected']}  {row['returns']['rolling']:+.2%}")
         for name, r in result["runs"].items():
             s = r["summary"]
             print(f"{name}  收益 {s['total']:.2%}  最大回撤 {s['max_drawdown']:.2%}  成交 {s['fills']}")

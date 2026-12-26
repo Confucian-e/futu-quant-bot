@@ -3,9 +3,9 @@ import json
 from html import escape
 from math import ceil
 
-NAMES = {"equal": "等权", "inverse": "逆波动率", "spy": "SPY 买入持有",
+NAMES = {"rolling": "滚动等权", "equal": "等权", "inverse": "逆波动率", "spy": "SPY 买入持有",
          "dynamic_equal": "动态等权", "dynamic_inverse": "动态逆波动率"}
-COLORS = {"equal": "#007568", "inverse": "#485ac3", "spy": "#b45319",
+COLORS = {"rolling": "#276bb5", "equal": "#007568", "inverse": "#485ac3", "spy": "#b45319",
           "dynamic_equal": "#ac2961", "dynamic_inverse": "#634079"}
 
 
@@ -40,6 +40,22 @@ def curves(result, labels=NAMES, colors=COLORS):
     return "\n".join(svg+["</g></svg>\n"])
 
 
+def walk_table(walk):
+    header = "".join(f"<th>{k}</th>" for k in walk["policies"])
+    rows = []
+    for fold in walk["folds"]:
+        scores = "".join(f"<td>{s['sharpe'] or '—'}</td>" for s in fold["scores"].values())
+        choice = fold["selected"] + ("（回退）" if fold["fallback"] else "")
+        returns = fold["returns"]
+        rows.append(f"<tr><td>{fold['train_start']} 至 {fold['train_end']}</td>{scores}"
+                    f"<td>{choice}</td><td>{fold['start']} 至 {fold['end']}</td>"
+                    f"<td>{returns['rolling']:+.2%}</td><td>{returns['dynamic_equal']:+.2%}</td></tr>")
+    return ("<section><h2>每轮训练 Sharpe 与后续验证收益</h2>"
+            "3d_90 表示 3 日确认、横盘仓位 90%。同分按列顺序，全缺失回退至 1d_70。"
+            f"<table><tr><th>训练区间</th>{header}<th>选中</th><th>验证区间</th>"
+            "<th>滚动等权</th><th>固定规则</th></tr>"+"".join(rows)+"</table></section>")
+
+
 def render(result):
     rows, matrix = [], result["correlation"]
     periods = []
@@ -70,7 +86,15 @@ def render(result):
     description = (f'{interval}调仓 · 回看 {settings["lookback"]} 日 · 目标上限 {settings["cap"]:.1%} · '
                    f'初始 {settings["initial"]} USD · 每笔 {settings["fee"]} USD + {settings["bps"]} bp')
     risk = []
-    if "risk" in result:
+    detail = ""
+    if "walk" in result:
+        walk = result["walk"]
+        description += (f"<br>训练 {walk['train']} 日 · 验证 {walk['test']} 日 · 末尾跳过 {walk['skipped']} 日"
+                        " · 动态等权对照固定 1 日 / 70% · 各账户跨验证窗口连续持仓")
+        risk = [f"截至 {d['as_of']}　SPY {d['state']}　滚动 {d['policy']}　目标仓位 {d['exposure']:.0%}"
+                for d in result["risk"]["daily"]]
+        detail = walk_table(walk)
+    elif "risk" in result:
         policy = result["risk"]["policy"]
         description += (f"<br>SPY 前 20 日 · 高波立即降至 20% · 低波上涨 100%、横盘 {policy['sideways_weight']}%、下跌 40%"
                         f" · 首次直接建仓，之后连续确认 {policy['confirm_days']} 日")
@@ -80,7 +104,7 @@ def render(result):
                        for d in r["daily"]] for k,r in result["runs"].items()}
     return (PAGE.replace("__SYMBOLS__", escape(" / ".join(result["symbols"])))
             .replace("__DESCRIPTION__", description).replace("__ROWS__", "".join(rows))
-            .replace("__PERIODS__", "".join(periods))
+            .replace("__PERIODS__", "".join(periods)).replace("__WALK__", detail)
             .replace("__MATRIX__", "<tr><th>日收益</th>"+names+"</tr>"+"".join(corr))
             .replace("__SVG__", curves(result))
             .replace("__RISK__", json.dumps(risk, ensure_ascii=False))
@@ -102,7 +126,7 @@ input{width:100%;accent-color:#08786b}output{display:block;white-space:pre-line;
 <small>离线组合研究　/　RTH　/　USD</small><h1>__SYMBOLS__</h1>__DESCRIPTION__
 <section><table><tr><th>方案<th>累计收益<th>最大回撤<th>年化波动<th>平均现金占比<th>成交<th>缩量或跳过<th>总成本<th>Sharpe<th>Sortino<th>Calmar</tr>__ROWS__</table></section>
 <section>__SVG__<h2>逐日核对</h2><input aria-label="选择交易日" type="range" min="0"><output></output></section>
-<section><h2>最大回撤区间</h2><table><tr><th>方案<th>前高<th>谷底<th>首次收复前高</tr>__PERIODS__</table></section>
+__WALK__<section><h2>最大回撤区间</h2><table><tr><th>方案<th>前高<th>谷底<th>首次收复前高</tr>__PERIODS__</table></section>
 <section><h2>标的日收益相关性</h2><table>__MATRIX__</table>基于实际投资期的收盘到收盘收益。仅用于事后分析。</section>
 前一交易日收盘锁定目标，下一交易日开盘先卖后买。整股、不复权、不含分红及现金利息。回撤只看日末，初始资金计入峰值。
 <script>
