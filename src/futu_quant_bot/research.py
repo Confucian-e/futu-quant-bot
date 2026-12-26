@@ -1,5 +1,6 @@
 """Offline strategy factories. All strategies consume completed closes only."""
 from collections import deque
+from itertools import product
 from decimal import Decimal as D
 
 from .strategy import MovingAverage
@@ -133,6 +134,19 @@ def build(name, options):
 
 def plans(args):
     overrides = {k: getattr(args, k) for k in set().union(*DEFAULTS.values())}
+    if args.macd_grid:
+        if (args.compare or args.grid is not None or args.strategy not in (None, "macd")
+                or any(v is not None for v in overrides.values())):
+            raise ValueError("--macd-grid 不可与其他策略、参数或扫描选项混用")
+        try:
+            axes = [list(map(int, axis.split(","))) for axis in args.macd_grid]
+        except ValueError:
+            raise ValueError("MACD 三轴请分别提供逗号分隔的整数") from None
+        if (any(len(a) != len(set(a)) for a in axes)
+                or len(axes[0])*len(axes[1])*len(axes[2]) > 512):
+            raise ValueError("MACD 各轴不能重复，组合最多 512 组")
+        return [("macd", parameters("macd", dict(fast=f, slow=s, signal=t)))
+                for f, s, t in product(*axes)]
     if args.compare:
         if any(v is not None for v in overrides.values()):
             raise ValueError("--compare 仅比较各策略默认参数")

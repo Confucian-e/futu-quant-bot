@@ -1,3 +1,4 @@
+import re
 import sqlite3
 from contextlib import closing
 from datetime import UTC, date, datetime
@@ -18,6 +19,23 @@ def current_time():
 
 
 def run(args, parser):
+    if args.command in ("experiments", "replay") and args.batch is not None:
+        if not re.fullmatch(r"[\w][\w.-]{0,63}", args.batch):
+            parser.error("批次名限 1–64 个字母、数字、下划线、点和短横线，以文字、数字或下划线开始")
+    if args.command == "experiments":
+        from .experiments import inventory
+
+        if args.export == "sqlite" and not args.batch:
+            parser.error("归档需要指定 --batch")
+
+        try:
+            with closing(sqlite3.connect("file:data/bot.sqlite3?mode=ro", uri=True)) as db:
+                db.execute("BEGIN")
+                inventory(db, args.batch, args.export)
+            return 0
+        except (sqlite3.Error, OSError, ValueError) as exc:
+            print("实验查询失败", exc)
+            return 1
     if args.command == "dashboard":
         if not 1 <= args.limit <= 1000:
             parser.error("--limit 须为 1–1000")
@@ -59,6 +77,7 @@ def run(args, parser):
                                       Decimal(args.min_commission), Decimal(args.platform_fee),
                                       Decimal(args.participation) if args.participation is not None else None)
                 cases = plans(args)
+                args.storage = args.storage or ("summary" if args.macd_grid else "full")
                 if args.split is not None:
                     split = date.fromisoformat(args.split)
                     if str(split) != args.split or not start < split <= end:
@@ -81,7 +100,7 @@ def run(args, parser):
                 return 0
             if args.command == "report":
                 report(db, args.run_id, args.details, args.curve, args.chart, args.monthly,
-                       args.monte_carlo, args.seed, args.yearly)
+                       args.monte_carlo, args.seed, args.yearly, args.trades_chart)
                 return 0
             now = current_time()
             key = series_key(args.session)
@@ -140,10 +159,12 @@ def evaluate(db, args, symbol, series, split, cases, fee, slippage, key, executi
     digest = store.digest_bars(series)
     if len(cases) > 1:
         print("样本内比较  策略 | 成交 | 净盈亏 USD | 总收益率 | 超额 | 最大回撤 | run_id")
-    for name, options in cases:
+    for index, (name, options) in enumerate(cases, 1):
+        if len(cases) > 1:
+            print(f"[{index}/{len(cases)}]", end=" ", flush=True)
         result = simulate(series, fee, name=name, options=options, allocation=args.allocation,
                           shares=args.shares, slippage_bps=slippage, **settings)
-        config = dict(symbol=symbol, start=str(start), end=str(end), fee=str(fee),
+        config = dict(storage=args.storage, batch=args.batch, symbol=symbol, start=str(start), end=str(end), fee=str(fee),
                       initial=str(INITIAL), tick=str(TICK), execution="v3", interval=args.interval, fill=execution.model,
                       commission=args.commission, minimum=args.min_commission,
                       platform=args.platform_fee, participation=args.participation, strategy=label(name, options),

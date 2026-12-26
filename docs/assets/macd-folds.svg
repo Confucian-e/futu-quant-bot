@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="530" viewBox="0 0 1080 530"><title>每轮验证 63 个交易日   /   独立账户收益率</title>
+<rect width="1080" height="530" fill="#f3f7f8" rx="18"/>
+<g font-family="Arial, PingFang SC, sans-serif">
+<text x="34" y="44" font-size="26" fill="#213d51" text-anchor="start">每轮验证 63 个交易日   /   独立账户收益率</text>
+<text x="34" y="77" font-size="17" fill="#213d51" text-anchor="start">每轮先用过去 252 个交易日选参。横轴为验证开始月份，各轮均从空仓开始。</text>
+<text x="72" y="122" font-size="18" fill="#087b71" text-anchor="start">■  滚动选参</text>
+<text x="262" y="122" font-size="18" fill="#4168cf" text-anchor="start">■  固定默认参数</text>
+<text x="452" y="122" font-size="18" fill="#b5772b" text-anchor="start">■  买入持有</text>
+<path d="M64 148.0 H1052" stroke="#d5dfe4"/>
+<text x="54" y="153.0" font-size="15" fill="#213d51" text-anchor="end">7%</text>
+<path d="M64 229.0 H1052" stroke="#d5dfe4"/>
+<text x="54" y="234.0" font-size="15" fill="#213d51" text-anchor="end">3.5%</text>
+<path d="M64 310.0 H1052" stroke="#7793a4"/>
+<text x="54" y="315.0" font-size="15" fill="#213d51" text-anchor="end">0%</text>
+<path d="M64 391.0 H1052" stroke="#d5dfe4"/>
+<text x="54" y="396.0" font-size="15" fill="#213d51" text-anchor="end">-3.5%</text>
+<path d="M64 472.0 H1052" stroke="#d5dfe4"/>
+<text x="54" y="477.0" font-size="15" fill="#213d51" text-anchor="end">-7%</text>
+<text x="108" y="508" font-size="15" fill="#213d51" text-anchor="middle">2024-01</text>
+<rect x="79" y="310.00" width="17" height="23.55" fill="#087b71"><title>-1.02%</title></rect>
+<rect x="99" y="310.00" width="17" height="23.79" fill="#4168cf"><title>-1.03%</title></rect>
+<rect x="119" y="310.00" width="17" height="32.51" fill="#b5772b"><title>-1.40%</title></rect>
+<text x="198" y="508" font-size="15" fill="#213d51" text-anchor="middle">2024-04</text>
+<rect x="169" y="247.90" width="17" height="62.10" fill="#087b71"><title>+2.68%</title></rect>
+<rect x="189" y="233.01" width="17" height="76.99" fill="#4168cf"><title>+3.33%</title></rect>
+<rect x="209" y="177.56" width="17" height="132.44" fill="#b5772b"><title>+5.72%</title></rect>
+<text x="288" y="508" font-size="15" fill="#213d51" text-anchor="middle">2024-07</text>
+<rect x="259" y="310.00" width="17" height="37.54" fill="#087b71"><title>-1.62%</title></rect>
+<rect x="279" y="310.00" width="17" height="48.69" fill="#4168cf"><title>-2.10%</title></rect>
+<rect x="299" y="310.00" width="17" height="2.93" fill="#b5772b"><title>-0.13%</title></rect>
+<text x="378" y="508" font-size="15" fill="#213d51" text-anchor="middle">2024-10</text>
+<rect x="349" y="308.48" width="17" height="1.52" fill="#087b71"><title>+0.07%</title></rect>
+<rect x="369" y="291.51" width="17" height="18.49" fill="#4168cf"><title>+0.80%</title></rect>
+<rect x="389" y="272.45" width="17" height="37.55" fill="#b5772b"><title>+1.62%</title></rect>
+<text x="468" y="508" font-size="15" fill="#213d51" text-anchor="middle">2025-01</text>
+<rect x="439" y="280.35" width="17" height="29.65" fill="#087b71"><title>+1.28%</title></rect>
+<rect x="459" y="305.09" width="17" height="4.91" fill="#4168cf"><title>+0.21%</title></rect>
+<rect x="479" y="310.00" width="17" height="149.50" fill="#b5772b"><title>-6.46%</title></rect>
+<text x="558" y="508" font-size="15" fill="#213d51" text-anchor="middle">2025-04</text>
+<rect x="529" y="254.05" width="17" height="55.95" fill="#087b71"><title>+2.42%</title></rect>
+<rect x="549" y="233.32" width="17" height="76.68" fill="#4168cf"><title>+3.31%</title></rect>
+<rect x="569" y="252.72" width="17" height="57.28" fill="#b5772b"><title>+2.48%</title></rect>
+<text x="648" y="508" font-size="15" fill="#213d51" text-anchor="middle">2025-07</text>
+<rect x="619" y="197.82" width="17" height="112.18" fill="#087b71"><title>+4.85%</title></rect>
+<rect x="639" y="195.66" width="17" height="114.34" fill="#4168cf"><title>+4.94%</title></rect>
+<rect x="659" y="203.46" width="17" height="106.54" fill="#b5772b"><title>+4.60%</title></rect>
+<text x="738" y="508" font-size="15" fill="#213d51" text-anchor="middle">2025-10</text>
+<rect x="709" y="290.19" width="17" height="19.81" fill="#087b71"><title>+0.86%</title></rect>
+<rect x="729" y="293.16" width="17" height="16.84" fill="#4168cf"><title>+0.73%</title></rect>
+<rect x="749" y="301.65" width="17" height="8.35" fill="#b5772b"><title>+0.36%</title></rect>
+<text x="828" y="508" font-size="15" fill="#213d51" text-anchor="middle">2026-01</text>
+<rect x="799" y="310.00" width="17" height="13.66" fill="#087b71"><title>-0.59%</title></rect>
+<rect x="819" y="289.05" width="17" height="20.95" fill="#4168cf"><title>+0.91%</title></rect>
+<rect x="839" y="302.20" width="17" height="7.80" fill="#b5772b"><title>+0.34%</title></rect>
+<text x="918" y="508" font-size="15" fill="#213d51" text-anchor="middle">2026-04</text>
+<rect x="889" y="289.62" width="17" height="20.38" fill="#087b71"><title>+0.88%</title></rect>
+<rect x="909" y="248.18" width="17" height="61.82" fill="#4168cf"><title>+2.67%</title></rect>
+<rect x="929" y="181.98" width="17" height="128.02" fill="#b5772b"><title>+5.53%</title></rect>
+<text x="1008" y="508" font-size="15" fill="#213d51" text-anchor="middle">2026-07</text>
+<rect x="979" y="243.35" width="17" height="66.65" fill="#087b71"><title>+2.88%</title></rect>
+<rect x="999" y="264.73" width="17" height="45.27" fill="#4168cf"><title>+1.96%</title></rect>
+<rect x="1019" y="264.37" width="17" height="45.63" fill="#b5772b"><title>+1.97%</title></rect>
+</g></svg>

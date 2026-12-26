@@ -85,8 +85,17 @@ def save_run(db, config, bars, replay, *, digest=None):
     with db:
         db.execute("INSERT INTO runs VALUES(?,?,?,?)",
                    (run_id, json.dumps(config), digest, json.dumps(replay.summary)))
-        for table, rows in (("decisions", replay.decisions), ("orders", replay.orders),
-                            ("replay_fills", replay.fills), ("order_events", replay.events), ("positions", replay.positions)):
+        mode = config.get("storage", "full")
+        if mode not in ("full", "trades", "summary"):
+            raise ValueError("未知回放存储模式")
+        if mode == "summary":
+            return run_id
+        decisions = replay.decisions
+        if mode == "trades":
+            decisions = [d for d in decisions if d[1] in ("cross_up", "cross_down", "entry")]
+        for table, rows in (("decisions", decisions), ("orders", replay.orders),
+                            ("replay_fills", replay.fills), ("order_events", replay.events),
+                            ("positions", replay.positions if mode == "full" else [])):
             if rows:
                 placeholders = ",".join("?" for _ in range(len(rows[0])+1))
                 db.executemany(f"INSERT INTO {table} VALUES({placeholders})",

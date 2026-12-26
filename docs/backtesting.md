@@ -93,3 +93,39 @@ dashboard 生成可在浏览器打开的本地 HTML 快照，支持搜索和列�
 - `--interval 5m|15m|30m|60m|1d` 决定信号周期，默认 5m。按所选交易时段的开盘时间对齐，最后不足一小时的部分在收市时独立成根。按美东日历检查完整性，处理夏令时与半日市。日线使用所选时段的全部窗口。
 - 仅聚合完成后更新指标。成交、权益和回撤仍用原始 5 分钟线。日内信号只允许当日下一根撮合。日线在收盘后保留信号，下一交易日开盘新建 DAY 单，仅首根可成交，遇公司行动丢弃信号。样本末尾不向区间外交易。HOLD 无周期指标，统一从首根 5 分钟线开始尝试，作为对照。
 - 各周期使用相同指标根数，覆盖的实际时间长度不同。训练和验证独立聚合与预热。看板中信号周期与原始行情周期分列，旧记录默认 5m。
+
+## M10 批量实验与存储
+
+所有选项只影响离线回放。先用 [coverage](getting-started.md) 检查相同日期与时段的缓存。以下扫描会在本地 SQLite 新增 245 条汇总记录。
+
+```bash
+uv run python -m futu_quant_bot replay --symbol US.AAPL --start 2023-01-01 --end 2026-12-24 --interval 60m --shares 10 --fee 0.50 --slippage-bps 2 --macd-grid 6,8,10,12,14,16,18 20,22,24,26,28,30,32 5,7,9,11,13 --batch aapl-macd --storage summary
+uv run python -m futu_quant_bot experiments
+uv run python -m futu_quant_bot experiments --batch aapl-macd --export csv
+uv run python -m futu_quant_bot experiments --batch aapl-macd --export json
+uv run python -m futu_quant_bot experiments --batch aapl-macd --export sqlite
+```
+
+三轴依次为 fast、slow、signal，按输入顺序做笛卡尔积，各轴不重复，每个快线都要短于每个慢线，最多 512 组。可组合 --split 或 --walk-forward。样本内逐组显示进度。三轴扫描默认 summary，其他回放默认 full。已有运行仍按 full 读取。
+
+| --storage | 保存内容 | 支持的报告 |
+|---|---|---|
+| summary | 配置、行情摘要、汇总指标 | 普通报告和看板 |
+| trades | 另存交叉和入场信号、订单、事件及成交 | 另支持 --details |
+| full | 另存所有决策及逐根持仓与权益 | 全部离线报告 |
+
+存储模式只减少落盘量，回放过程仍在内存中计算完整路径。写入后无法从 summary 恢复逐笔明细，需要原数据重跑。运行中断时已保存的组合仍在库中。重复识别对比同一查询范围内的行情摘要和配置，忽略批次与存储模式；参数字符串的不同写法可能被视为不同实验。不会自动跳过或删除记录。
+
+experiments 显示整个主库大小和筛选后的离线记录数。CSV 适合表格比较，JSON 保留完整配置和汇总。指定批次后可导出 SQLite，保留该批次已有的明细，不复制原始行情、在线记录或账户账本。归档不清理原库。导出文件写入 data/reports，包含本地运行 ID，请勿直接提交。
+
+## K 线交易复盘
+
+```bash
+uv run python -m futu_quant_bot report --run-id RUN_ID --trades-chart
+```
+
+打开本地 HTML，点击上下事件按钮跳转，滚轮缩放、拖动平移或用方向键逐根查看。价格、持仓背景、权益和回撤使用同一 5 分钟时间轴。参考 SMA、EMA、MACD、RSI 在决策窗口更新，周期见图例。HOLD 按 5 分钟更新。参考指标不参与下单。
+
+菱形表示交叉或入场信号，即便持仓不变也可能出现。三角形表示成交，叉号表示撤销。时间指撮合窗口结束时刻。卖出成交处给出扣除双边成本的单笔盈亏。图表读取完整回放和当前行情缓存，摘要不一致时拒绝绘制。生成后不依赖网络，文件包含行情和策略明细，仅供本地使用。
+
+[阅读 MACD 参数稳定性研究](research/macd.md)

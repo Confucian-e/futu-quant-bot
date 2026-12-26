@@ -3,12 +3,17 @@ from decimal import Decimal
 
 
 def report(db, run_id, details=False, curve=False, chart=False, by_month=False,
-           monte_carlo=None, seed=None, yearly=False):
+           monte_carlo=None, seed=None, yearly=False, trades_chart=False):
     row = db.execute("SELECT config,digest,summary FROM runs WHERE run_id=?", (run_id,)).fetchone()
     if not row:
         raise ValueError("找不到该运行，请核对 run-id 和本地数据库")
     config, digest, summary = row
     cfg, s = json.loads(config), json.loads(summary)
+    storage = cfg.get("storage", "full")
+    if storage == "summary" and details:
+        raise ValueError("summary 未保存明细，请选择 trades 或 full 重跑")
+    if storage != "full" and (curve or chart or trades_chart or by_month or yearly or monte_carlo is not None):
+        raise ValueError("此报告需要逐根记录，请用 --storage full 重跑")
     if monte_carlo is not None:
         from .study import bootstrap
         if "mode" in cfg:
@@ -21,13 +26,17 @@ def report(db, run_id, details=False, curve=False, chart=False, by_month=False,
             raise ValueError("周期报告仅支持离线回放")
         monthly(db, run_id, cfg["initial"], yearly=yearly)
         return
-    if chart:
+    if chart or trades_chart:
         from pathlib import Path
         from .chart import render
 
         if "mode" in cfg:
             raise ValueError("图表仅支持离线回放")
-        page = render(db, run_id, cfg)
+        if trades_chart:
+            from .trade_chart import render_trades
+            page = render_trades(db, run_id, cfg, digest, s)
+        else:
+            page = render(db, run_id, cfg)
         directory = Path("data/reports")
         directory.mkdir(parents=True, exist_ok=True)
         from tempfile import NamedTemporaryFile

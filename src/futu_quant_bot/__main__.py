@@ -50,6 +50,10 @@ def main(argv=None):
         if name == "fetch":
             sub.add_argument("--port", type=int, default=11111)
         elif name == "replay":
+            sub.add_argument("--storage", choices=("full", "trades", "summary"), help="三轴扫描默认 summary，其他回放默认 full")
+            sub.add_argument("--batch", help="离线实验分组")
+            sub.add_argument("--macd-grid", nargs=3, metavar=("FAST", "SLOW", "SIGNAL"),
+                             help="三列逗号分隔的 MACD 周期，最多 512 组")
             validation = sub.add_mutually_exclusive_group()
             validation.add_argument("--walk-forward", type=int, nargs=2, metavar=("TRAIN", "TEST"),
                                     help="按交易日滚动训练并验证")
@@ -75,6 +79,9 @@ def main(argv=None):
             sub.add_argument("--platform-fee", default="0", help="每笔平台费 USD")
             sub.add_argument("--participation", help="单笔最多占成交窗口总量的百分比")
             sub.add_argument("--fee", default="0", help="每次成交费用（美元）")
+    experiments = commands.add_parser("experiments", help="离线实验统计与汇总导出", allow_abbrev=False)
+    experiments.add_argument("--batch")
+    experiments.add_argument("--export", choices=("csv", "json", "sqlite"))
     dashboard = commands.add_parser("dashboard", help="生成本地离线回测看板", allow_abbrev=False)
     dashboard.add_argument("--limit", type=int, default=100)
     report = commands.add_parser("report", help="查看离线报告", allow_abbrev=False)
@@ -85,6 +92,7 @@ def main(argv=None):
     output.add_argument("--yearly", action="store_true", help="按美东年份汇总权益变化")
     output.add_argument("--monthly", action="store_true", help="按美东月份汇总权益变化")
     output.add_argument("--chart", action="store_true", help="生成本地交互式权益和回撤图")
+    output.add_argument("--trades-chart", action="store_true", help="离线 K 线与交易复盘")
     output.add_argument("--audit", action="store_true", help="只读核对在线决策快照、缓存和模拟订单")
     output.add_argument("--curve", action="store_true", help="输出逐根权益曲线 CSV")
     output.add_argument("--details", action="store_true", help="列出信号、拒绝和订单结果")

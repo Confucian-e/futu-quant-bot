@@ -20,7 +20,7 @@ def dashboard(db, limit):
         fields = [cfg["symbol"], cfg["strategy"], cfg["series"].split("/")[1],
                   cfg["start"]+" – "+cfg["end"], "样本外" if "training" in cfg else "全段",
                   size, costs, cfg.get("slippage_bps", "0"), s["filled"],
-                  s["net"], metrics.get("total_return") or "—", s["max_drawdown"], interval, model, cfg.get("participation") or "—", rid]
+                  s["net"], metrics.get("total_return") or "—", s["max_drawdown"], interval, model, cfg.get("participation") or "—", cfg.get("batch") or "—", cfg.get("storage", "full"), rid]
         cells = "".join(f"<td>{escape(str(field))}</td>" for field in fields)
         rows.append(f"<tr>{cells}</tr>")
         if len(rows) >= limit:
@@ -51,7 +51,7 @@ input{padding:12px;width:min(70%,400px);border:1px solid #c6d3d2;border-radius:8
 <small>FUTU QUANT BOT / REPLAY</small><h1>离线回测记录</h1>
 <p>每行独立计算。比较前请核对时段、日期、仓位、费用和滑点。点击列名排序。</p>
 <input type="search" aria-label="筛选记录" placeholder="搜索标的、策略、日期或运行 ID"><output></output>
-<section><table><thead><tr><th>标的<th>策略<th>时段<th>美东日期<th>样本<th>仓位<th>固定/每股/最低/平台 $<th>滑点 bp<th>成交<th>净盈亏 $<th>收益率<th>最大回撤<th>信号周期<th>成交模型<th>量上限 %<th>运行 ID
+<section><table><thead><tr><th>标的<th>策略<th>时段<th>美东日期<th>样本<th>仓位<th>固定/每股/最低/平台 $<th>滑点 bp<th>成交<th>净盈亏 $<th>收益率<th>最大回撤<th>信号周期<th>成交模型<th>量上限 %<th>批次<th>存储<th>运行 ID
 </tr></thead><tbody>__ROWS__</tbody></table></section>
 <p>查看逐根曲线可使用 <code>uv run python -m futu_quant_bot report --run-id RUN_ID --chart</code></p>
 <script>

@@ -14,6 +14,10 @@ Each run started with $10,000 and traded ten shares at a time. All 90 runs used 
 
 Open [the interactive study](docs/research/aapl.html) locally to explore three cost scenarios, compare drawdowns and inspect monthly returns. The report and detailed guides are in Chinese.
 
+## Does quarterly MACD tuning help?
+
+Across eleven independent 63-session windows, choosing among 245 parameter sets using the prior 252 sessions beat the default in five windows. Mean returns were 1.15% for rolling selection and 1.43% for fixed parameters. The same AAPL sample informed the study design. [Study notes](docs/research/macd.md) · [Parameter grid](docs/assets/macd-grid.svg)
+
 ## Try a synthetic round trip
 
 On macOS with uv and Python 3.12, run from the repository root.
