@@ -140,3 +140,20 @@ uv run python -m futu_quant_bot report --run-id RUN_ID --regime-days > data/regi
 仅支持 full 离线回放，命令只读本地数据库，要求完整行情与原摘要一致。第一条按六种状态和预热期输出天数、正收益天数、总盈亏及日均盈亏。没有样本的组显示 N/A。第二条输出美东日期、状态、前 20 日涨跌幅、年化波动率、当日美元盈亏与日末权益。涨跌幅和波动率使用小数，0.25 表示 25%。
 
 状态使用前 21 个完整交易日的收盘价。前 20 日涨跌幅达到 ±5% 区分上涨、横盘、下跌，年化波动率达到 25% 标记高波。预热期指标留空。公司行动当日重置历史，样本外回放只在验证段内预热。首次分类需要第 22 个交易日。分类不改变交易信号或成交。详见[研究笔记 03](research/regimes.md)。
+
+### 使用 SPY 或 QQQ 作为状态来源
+
+在项目根目录运行。先分别使用 fetch 下载同一时段、同一区间的 US.SPY、US.QQQ 行情，再用 coverage 确认完整性。研究笔记 04 使用 2023-01-01 至 2026-12-24 的 RTH 缓存。已有数据无需重复下载。
+
+```bash
+uv run python -m futu_quant_bot report --run-id RUN_ID --regimes --regime-source US.SPY
+uv run python -m futu_quant_bot report --run-id RUN_ID --regime-days --regime-source US.QQQ > data/qqq-days.csv
+```
+
+省略 --regime-source 时使用回放标的。仅更换标签，现金、订单和盈亏仍属于 RUN_ID。参照行情使用当前本地缓存，按 UTC 窗口逐根对齐后按美东交易日聚合，不借用其他时段。历史修订可能改变标签，复核时对比 source_digest。逐日 CSV 在原有列后追加 prior_atr14、prior_adx14、symbol、regime_source、source_digest。
+
+ATR14 以参照标的价格为单位，使用最高价与昨收的较大值减去最低价与昨收的较小值衡量真实波幅。ADX14 用于观察方向性强弱。高点上移与低点下移只保留正且较大的一侧，相等时两侧均为零。两侧平滑值差的绝对值除以和再乘 100 得到 DX，分母为零取 0。ATR、方向移动和 DX 都以首 14 个有效观测的均值初始化，之后使用 1/14 权重递推。首日没有昨收，因此最早第 16 天能看到前日 ATR，第 29 天能看到前日 ADX。预热留空，参照标的公司行动会重新预热。这两项指标只作观察，不改变六类状态或订单。
+
+计算参考 [TA-Lib ATR](https://github.com/TA-Lib/ta-lib/blob/main/src/ta_func/ta_ATR.c) 和 [TA-Lib ADX](https://github.com/TA-Lib/ta-lib/blob/main/src/ta_func/ta_ADX.c)。初始窗口以本项目上述约定为准。
+
+[研究笔记 04 · ETF 状态归因与暂停买入实验](research/market.md)

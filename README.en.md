@@ -20,6 +20,8 @@ Across eleven independent 63-session windows, choosing among 245 parameter sets 
 
 [Study 03](docs/research/regimes.md) groups daily P&L by prior trend and volatility for six strategies. Labels use only previous closes and never feed into order decisions.
 
+[Study 04](docs/research/market.md) compares SPY and QQQ as reference series, then replays AAPL with a filter on new entries.
+
 ## Try a synthetic round trip
 
 On macOS with uv and Python 3.12, run from the repository root.

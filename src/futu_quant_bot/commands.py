@@ -40,6 +40,8 @@ def run(args, parser):
         if not 1 <= args.limit <= 1000:
             parser.error("--limit 须为 1–1000")
     elif args.command == "report":
+        if args.regime_source and not (args.regimes or args.regime_days):
+            parser.error("--regime-source 仅适用于 --regimes 或 --regime-days")
         if args.seed is not None and args.monte_carlo is None:
             parser.error("--seed 仅用于 --monte-carlo")
         if args.monte_carlo is not None and not 100 <= args.monte_carlo <= 10000:
@@ -94,7 +96,7 @@ def run(args, parser):
                     from .audit import audit_run
                     return audit_run(db, args.run_id)
                 from . import regimes
-                regimes.report(db, args.run_id, args.regime_days)
+                regimes.report(db, args.run_id, args.regime_days, args.regime_source)
                 return 0
         with closing(store.connect()) as db:
             if args.command == "dashboard":

@@ -93,6 +93,8 @@ def main(argv=None):
     output.add_argument("--monthly", action="store_true", help="按美东月份汇总权益变化")
     output.add_argument("--chart", action="store_true", help="生成本地交互式权益和回撤图")
     output.add_argument("--trades-chart", action="store_true", help="离线 K 线与交易复盘")
+    report.add_argument("--regime-source", choices=("US.SPY","US.QQQ"),
+                        help="以指定 ETF 的前期行情标记交易日，默认使用回放标的")
     output.add_argument("--regimes", action="store_true", help="按前期趋势与波动分组核对盈亏")
     output.add_argument("--regime-days", action="store_true", help="导出逐日状态和盈亏 CSV")
     output.add_argument("--audit", action="store_true", help="只读核对在线决策快照、缓存和模拟订单")

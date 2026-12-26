@@ -23,7 +23,7 @@ class Replay:
 
 
 def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Decimal(0), allocation=None,
-             execution=Execution(), interval="5m", session="RTH"):
+             execution=Execution(), interval="5m", session="RTH", blocked_entries=frozenset()):
     if not fee.is_finite() or fee < 0:
         raise ValueError("费用必须是非负有限数")
     if not bars:
@@ -140,6 +140,8 @@ def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Deci
                 action = "no_volume"
             if action == "BUY" and not lot:
                 action = "cash"
+            if action == "BUY" and bar.day in blocked_entries:
+                action = "regime_block"
             target *= lot
             if overnight and action in ("BUY", "SELL"):
                 deferred = stamp, action, limit, lot
@@ -170,7 +172,7 @@ def simulate(bars, fee, *, name="sma", options=None, shares=1, slippage_bps=Deci
     summary = dict(
         bars=len(bars), decision_bars=len(decisions), first=bars[0].end.isoformat(), last=stamp, gaps=0,
         signals=reasons["entry"] + reasons["cross_up"] + reasons["cross_down"],
-        rejected=sum(reasons[k] for k in ("cash", "daily_limit", "invalid_tick", "no_next_window", "no_volume")),
+        rejected=sum(reasons[k] for k in ("cash", "daily_limit", "invalid_tick", "no_next_window", "no_volume", "regime_block")),
         submitted=len(orders), filled=sum(e[2] == "filled" for e in events),
         open_orders=int(pending is not None), position=position, cash=str(cash),
         realized=str(realized), unrealized=str(position * (bars[-1].close - cost)),
