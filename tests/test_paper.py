@@ -278,7 +278,7 @@ def test_paper_consumer_two_sides_and_report(setup,monkeypatch,capsys):
 
     session,g,bar,now,_ = setup
     db = session.db
-    cfg = dict(mode="paper", symbol=g.symbol, account="alias", strategy="SMA5/20-v1",
+    cfg = dict(mode="paper", symbol=g.symbol, account="alias", strategy="SMA5/20-v1", snapshot_version=1,
                started=now[0].isoformat())
     db.execute("CREATE TABLE inputs(run_id,stamp,digest,price,warmup)")
     db.execute("INSERT INTO runs VALUES(?,?,?,?)", ("one",json.dumps(cfg),"","{}"))
@@ -298,6 +298,10 @@ def test_paper_consumer_two_sides_and_report(setup,monkeypatch,capsys):
     g.qty = D(0)
     session.finish()
     assert session.journal.position() == 0
+    from futu_quant_bot.audit import audit_run
+
+    assert audit_run(db, "one") == 0
+    assert "买入成交 1 卖出成交 1" in capsys.readouterr().out
     report(db, "one", True)
     output = capsys.readouterr().out
     assert "本次已实现 -1.87" in output and "未结或未知 0" in output
@@ -369,6 +373,13 @@ def test_cli_dry_gateway_full_loop(monkeypatch,tmp_path,capsys):
     assert main(["paper","--symbol","US.AAPL","--enable-paper-orders"]) == 0
     assert len(g.sent) == 1 and g.cancelled == ["1"]
     assert "CANCELLED_ALL" in capsys.readouterr().out
+    db = store.connect()
+    try:
+        rid = db.execute("SELECT run_id FROM runs").fetchone()[0]
+    finally:
+        db.close()
+    assert main(["report", "--audit", "--run-id", rid]) == 0
+    assert "已撤 1" in capsys.readouterr().out
 
 
 def test_quote_check_delayed_or_closed():
@@ -431,3 +442,55 @@ def test_subcent_limit_matches_journal_and_gateway(setup):
     buy(session, g, bars[-1])
     assert g.rows[0]["price"] == D(101)
     assert session.journal.outstanding().matches(g.rows[0])
+
+
+def test_snapshot_write_failure_prevents_order(setup, monkeypatch):
+    import sqlite3
+    from futu_quant_bot import engine
+
+    session, gateway, bar, now, _ = setup
+    db = session.db
+    db.execute("CREATE TABLE inputs(run_id,stamp,digest,price,warmup)")
+    db.execute("""CREATE TRIGGER fail BEFORE INSERT ON decision_snapshots
+                BEGIN SELECT RAISE(ABORT, 'snapshot failed'); END""")
+    monkeypatch.setattr(engine, "recent", lambda gateway, end: series(101))
+    consumer = engine.Consumer(session, bar.end-STEP, lambda: now[0])
+    with pytest.raises(sqlite3.IntegrityError, match="snapshot failed"):
+        consumer.push("2025-06-02 11:20")
+    for table in ("decisions", "inputs", "bars", "positions", "intents"):
+        assert db.execute(f"SELECT COUNT(*) FROM {table}").fetchone() == (0,)
+    assert not gateway.sent
+
+
+@pytest.mark.parametrize("filled", [True, False])
+def test_paper_audit_across_database_reopen(setup, tmp_path, monkeypatch, capsys, filled):
+    import json
+    from futu_quant_bot import engine
+    from futu_quant_bot.audit import audit_run
+
+    session, gateway, bar, now, _ = setup
+    cfg = dict(mode="paper", symbol=gateway.symbol, strategy=engine.STRATEGY,
+               snapshot_version=1, series=store.SERIES, tick="0.01")
+    db = session.db
+    db.execute("CREATE TABLE inputs(run_id,stamp,digest,price,warmup)")
+    db.execute("INSERT INTO runs VALUES(?,?,?,?)", ("one", json.dumps(cfg), "", "{}"))
+    monkeypatch.setattr(engine, "recent", lambda gateway, end: series(101))
+    engine.Consumer(session, bar.end-STEP, lambda: now[0]).push("2025-06-02 11:20")
+    assert audit_run(db, "one") == 1
+    db.close()
+    if filled:
+        gateway.fill()
+    now[0] = bar.end + STEP
+    db = store.connect(tmp_path / "bot.db")
+    try:
+        restarted = Paper(db, gateway, "two", Event(), "alias", enabled=True, now=lambda: now[0])
+        balance, daily, pending = restarted.snapshot(now[0])
+        assert (balance.position, daily, pending) == (int(filled), 1, False)
+        assert len(gateway.sent) == 1 and len(gateway.cancelled) == int(not filled)
+        assert audit_run(db, "one") == 0
+        assert ("买入成交 1" if filled else "已撤 1") in capsys.readouterr().out
+
+        db.execute("UPDATE intents SET side='SELL'")
+        assert audit_run(db, "one") == 1
+    finally:
+        db.close()

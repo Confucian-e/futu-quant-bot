@@ -85,6 +85,7 @@ def main(argv=None):
     output.add_argument("--yearly", action="store_true", help="按美东年份汇总权益变化")
     output.add_argument("--monthly", action="store_true", help="按美东月份汇总权益变化")
     output.add_argument("--chart", action="store_true", help="生成本地交互式权益和回撤图")
+    output.add_argument("--audit", action="store_true", help="只读核对在线决策快照、缓存和模拟订单")
     output.add_argument("--curve", action="store_true", help="输出逐根权益曲线 CSV")
     output.add_argument("--details", action="store_true", help="列出信号、拒绝和订单结果")
     observe = commands.add_parser("observe", help="只读观察模拟账户", allow_abbrev=False)

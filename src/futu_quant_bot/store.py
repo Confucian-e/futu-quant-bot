@@ -1,6 +1,7 @@
 import hashlib
 import json
 import sqlite3
+import zlib
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
@@ -22,6 +23,9 @@ def connect(path=Path("data/bot.sqlite3")):
         PRIMARY KEY(symbol, series, end));
     CREATE TABLE IF NOT EXISTS runs(
         run_id TEXT PRIMARY KEY, config TEXT, digest TEXT, summary TEXT);
+    CREATE TABLE IF NOT EXISTS decision_snapshots(
+        run_id TEXT NOT NULL, stamp TEXT NOT NULL, payload BLOB NOT NULL,
+        checksum TEXT NOT NULL, PRIMARY KEY(run_id,stamp));
     CREATE TABLE IF NOT EXISTS decisions(
         run_id TEXT, stamp TEXT, signal TEXT, target INTEGER, action TEXT,
         PRIMARY KEY(run_id, stamp));
@@ -88,3 +92,13 @@ def save_run(db, config, bars, replay, *, digest=None):
                 db.executemany(f"INSERT INTO {table} VALUES({placeholders})",
                                ((run_id, *row) for row in rows))
     return run_id
+
+
+def save_snapshot(db, run_id, stamp, bars, balance, daily, pending, tick):
+    # Caller owns the decision transaction. Never replace an earlier snapshot.
+    data = dict(bars=list(records(bars)), position=str(balance.position),
+                cash=str(balance.cash), sellable=str(balance.sellable),
+                daily=daily, pending=pending, tick=str(tick))
+    payload = zlib.compress(json.dumps(data).encode())
+    db.execute("INSERT INTO decision_snapshots VALUES(?,?,?,?)",
+               (run_id, stamp, payload, hashlib.sha256(payload).hexdigest()))

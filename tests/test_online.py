@@ -101,3 +101,71 @@ def test_limits():
     assert action_for(1,0,0,D(100),D(100),0,pending=True) == "pending"
     for target in (-1, 2, 0.5):
         assert action_for(target,0,0,D(100),D(100),0) == "quantity"
+
+
+def record_window(feed):
+    import json
+
+    consumer, bars = feed
+    db = consumer.session.db
+    cfg = dict(mode="observe", strategy=engine.STRATEGY, symbol="US.AAPL",
+               series=store.SERIES, tick="0.01", snapshot_version=1)
+    db.execute("INSERT INTO runs VALUES(?,?,?,?)", ("observe", json.dumps(cfg), "", "{}"))
+    consumer.push("2025-06-02 11:20")
+    return db, bars
+
+
+@pytest.mark.parametrize("column,value,expected,code", [
+    ("volume", "1.000", "仅数值格式不同", 0),
+    ("volume", "1.123456", "volume 1 → 1.123456", 1),
+    ("close", "105", "close 100 → 105", 1),
+    ("reset", 1, "reset False → True", 1),
+])
+def test_snapshot_survives_cache_replacement(feed, capsys, column, value, expected, code):
+    from futu_quant_bot.audit import audit_run
+
+    db, bars = record_window(feed)
+    assert audit_run(db, "observe") == 0
+    capsys.readouterr()
+    db.execute(f"UPDATE bars SET {column}=? WHERE end=?", (value, bars[3].end.isoformat()))
+    assert audit_run(db, "observe") == code
+    output = capsys.readouterr().out
+    assert "决策一致" in output and expected in output
+
+
+def test_audit_replays_original_risk_and_detects_damage(feed, capsys):
+    from futu_quant_bot.audit import audit_run
+
+    feed[0].session.gateway.orders.return_value = [{"order_status": "SUBMITTED"}]
+    db, _ = record_window(feed)
+    assert db.execute("SELECT action FROM decisions").fetchone() == ("pending",)
+    assert audit_run(db, "observe") == 0
+    db.execute("UPDATE decisions SET action='BUY'")
+    assert audit_run(db, "observe") == 1
+    assert "决策不符" in capsys.readouterr().out
+    db.execute("UPDATE decision_snapshots SET payload=x'00'")
+    with pytest.raises(ValueError, match="校验失败"):
+        audit_run(db, "observe")
+    db.execute("DELETE FROM decision_snapshots")
+    with pytest.raises(ValueError, match="decision_snapshots"):
+        audit_run(db, "observe")
+
+
+def test_legacy_audit_is_read_only(feed, tmp_path, monkeypatch, capsys):
+    db, _ = record_window(feed)
+    db.execute("UPDATE runs SET config=json_remove(config,'$.snapshot_version')")
+    db.execute("DROP TABLE decision_snapshots")
+    db.commit()
+    monkeypatch.chdir(tmp_path)
+    data = tmp_path / "data"
+    data.mkdir()
+    path = data / "bot.sqlite3"
+    path.symlink_to(tmp_path / "bot.db")
+    before = path.read_bytes()
+    assert main(["report", "--run-id", "observe", "--audit"]) == 1
+    assert "摘要一致" in capsys.readouterr().out
+    assert path.read_bytes() == before
+    with db:
+        db.execute("UPDATE bars SET volume='9'")
+    assert main(["report", "--run-id", "observe", "--audit"]) == 1
+    assert "摘要不符" in capsys.readouterr().out

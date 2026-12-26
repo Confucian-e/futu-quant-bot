@@ -68,6 +68,12 @@ def run(args, parser):
             except ValueError as exc:
                 parser.error(str(exc))
     try:
+        if args.command == "report" and args.audit:
+            from .audit import audit_run
+
+            with closing(sqlite3.connect("file:data/bot.sqlite3?mode=ro", uri=True)) as db:
+                db.execute("BEGIN")
+                return audit_run(db, args.run_id)
         with closing(store.connect()) as db:
             if args.command == "dashboard":
                 from .dashboard import dashboard

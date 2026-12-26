@@ -126,7 +126,7 @@ class Consumer:
             raise Halt("信号过期或已停止")
         stamp = end.isoformat()
         db = session.db
-        digest = hashlib.sha256(json.dumps(list(store.records(bars))).encode()).hexdigest()
+        digest = store.digest_bars(bars)
         with db:
             db.executemany("""INSERT OR REPLACE INTO bars
                 (symbol,series,start,end,open,high,low,close,volume,reset)
@@ -138,6 +138,7 @@ class Consumer:
                        (session.run_id, stamp, int(balance.position), str(balance.cash), str(balance.cash + balance.position * bar.close)))
             db.execute("INSERT INTO inputs VALUES(?,?,?,?,?)",
                        (session.run_id, stamp, digest, str(bar.close), len(bars)))
+            store.save_snapshot(db, session.run_id, stamp, bars, balance, count, pending, tick)
             db.execute("UPDATE runs SET digest=? WHERE run_id=?", (digest, session.run_id))
         print(stamp, reason, "拟执行", action, "收盘", bar.close, flush=True)
         if action in ("BUY", "SELL"):
@@ -207,7 +208,7 @@ def run(args, account):
                 raise Halt("缺少模拟下单开关")
             stack.enter_context(exclusive(alias, args.symbol))
         run_id = uuid4().hex
-        config = dict(mode=args.command, symbol=args.symbol, strategy=STRATEGY,
+        config = dict(mode=args.command, symbol=args.symbol, strategy=STRATEGY, snapshot_version=1,
                       tick=str(TICK), max_daily=10, quantity=1, stale_seconds=30,
                       series=series_key(args.session), account=alias, started=clock().isoformat())
         with db:

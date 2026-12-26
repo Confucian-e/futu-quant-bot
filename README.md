@@ -40,7 +40,7 @@ flowchart LR
 | 行情完整吗？ | [doctor、fetch、coverage](docs/getting-started.md) 检查连接、下载历史数据、定位缺口 |
 | 策略经得起成本和样本外检验吗？ | [replay](docs/backtesting.md) 支持三种成交模型、参数扫描、分段及滚动验证 |
 | 盈亏和回撤发生在哪些时刻？ | [report、dashboard](docs/backtesting.md) 查看逐笔明细、权益曲线、月报和年度统计 |
-| 在线信号与回放一致吗？ | [observe、paper](docs/paper-trading.md) 使用 5 分钟 SMA 5/20，核对账户、决策与模拟订单 |
+| 在线信号与回放一致吗？ | [observe、paper](docs/paper-trading.md) 使用 5 分钟 SMA 5/20，用 `report --audit` 重算历史决策并核对模拟订单意图 |
 
 ## 快速上手
 
