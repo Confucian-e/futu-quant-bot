@@ -130,7 +130,7 @@ def risk_schedule(calendar, first, policy=RiskPolicy(), *, states=None):
     return schedule
 
 
-def simulate(data, symbols, method, cfg, *, first=None, schedule=None):
+def simulate(data, symbols, method, cfg, *, first=None, schedule=None, execution=None):
     names = [SPY] if method == "spy" else sorted(symbols)
     held = dict.fromkeys(names, 0)
     cash = peak = cfg.initial
@@ -159,7 +159,8 @@ def simulate(data, symbols, method, cfg, *, first=None, schedule=None):
             if schedule is not None:
                 plans[-1].update(reason="scheduled" if scheduled else "risk", base=base,
                                  exposure=exposure, state=schedule[i]["state"])
-            cash, changes = rebalance(cash, held, target, {s: data[s][i] for s in names}, cfg)
+            opening = {s: data[s][i] if execution is None else execution[s][day] for s in names}
+            cash, changes = rebalance(cash, held, target, opening, cfg)
             for item in changes:
                 fees += item["fee"]
                 impact += item["slippage"]
@@ -232,7 +233,7 @@ def compare(data, symbols, settings, *, dynamic=False, policy=None):
     return dict(symbols=sorted(symbols), settings=vars(settings), runs=runs, correlation=matrix, **extra)
 
 
-def load(db, symbols, start, end, now):
+def load(db, symbols, start, end, now, *, delayed=None):
     expected = bars.windows(start, end, now)
     data, digests = {}, {}
     for symbol in sorted(set(symbols) | {SPY}):
@@ -241,6 +242,9 @@ def load(db, symbols, start, end, now):
             raise ValueError(f"{symbol} RTH 行情不完整，请执行 coverage 并补齐缓存")
         if any(b.reset for b in values):
             raise ValueError(f"{symbol} 含公司行动，请分段研究")
+        if delayed is not None:
+            from .stress import execution_windows
+            delayed[symbol] = execution_windows(values)
         digests[symbol] = store.digest_bars(values)
         data[symbol] = list(aggregate(values, "1d"))
         # Preserve first-window volume for the open-fill eligibility check.
@@ -254,6 +258,18 @@ def load(db, symbols, start, end, now):
 def run(args, parser):
     from .portfolio_chart import render
 
+    if args.stress:
+        if (args.walk_forward or args.sensitivity or args.dynamic_risk or
+                args.confirm_days is not None or args.sideways_weight is not None):
+            parser.error("--stress 使用固定对照方案，不能同时指定其他实验或风险参数")
+        from .stress import study as stress_study, export as stress_export, Simulation
+        try:
+            simulation = Simulation(**{k:v for k,v in vars(args).items()
+                                       if k in ("paths", "block_days", "seed") and v is not None})
+        except ValueError as exc:
+            parser.error(str(exc))
+    elif any(x is not None for x in (args.paths, args.block_days, args.seed)):
+        parser.error("--paths、--block-days、--seed 需要 --stress")
     if args.sensitivity and (args.walk_forward or args.dynamic_risk or args.confirm_days is not None
                              or args.sideways_weight is not None):
         parser.error("--sensitivity 使用预设参数网格，不能同时指定滚动窗口或手动风险策略")
@@ -280,7 +296,13 @@ def run(args, parser):
     try:
         with closing(sqlite3.connect("file:data/bot.sqlite3?mode=ro", uri=True)) as db:
             db.execute("BEGIN")
-            data, digests = load(db, args.symbols, start, end, datetime.now(UTC))
+            delayed = {} if args.stress else None
+            data, digests = load(db, args.symbols, start, end, datetime.now(UTC), delayed=delayed)
+        if args.stress:
+            result = stress_study(data, args.symbols, settings, digests, delayed, simulation)
+            print(f"压力测试 {result['start']} 至 {result['end']}，每组 {simulation.paths} 条路径")
+            print(stress_export(result))
+            return 0
         if args.sensitivity:
             from .sensitivity import study, export
             result = study(data, args.symbols, settings, digests)

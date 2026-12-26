@@ -228,3 +228,16 @@ uv run python -m futu_quant_bot portfolio --symbol US.AAPL,US.QQQ,US.SPY --start
 - 训练窗口为 126、252、378 日，验证期为 21、63、126 日。验证账户跨轮保留现金、持仓及权益峰值。分段收益以每 126 日末权益相对上段末权益计算，第一段从初始资金开始。分段收益连乘还原累计收益。
 - 输出目录包含本地 index.html、fixed.svg、rolling.svg 和 sensitivity.json。JSON 的 fixed 和 rolling 记录每格指标，blocks 按 block_ends 排列，folds 包含每轮训练评分和选择。original_at_63 保存四候选对照。
 - 上下左右相邻格分别只改变一个参数。gap 为本格与可用邻格 Sharpe 差的绝对值均值，不含对角线。每格可用邻居数记作 neighbors。本格无 Sharpe 或无可用邻居时留空。详见[研究笔记 09](research/sensitivity.md)。
+
+## M13 压力测试与 Monte Carlo
+
+```bash
+uv run python -m futu_quant_bot portfolio --symbol US.AAPL,US.QQQ,US.SPY --start 2023-01-01 --end 2026-12-24 --stress --paths 10000 --block-days 21 --seed 42
+```
+
+- 路径数 20–50000，默认 10000。区块长度 1–504 个交易日，默认 21。种子默认 42。压力模式独立运行，不能与手动风险参数、--dynamic-risk、--walk-forward 或 --sensitivity 合用。
+- 需要 max(20, lookback) + 1 日预热、252 日初始训练和最近 504 日验证，默认至少 777 日。固定组使用 1 日确认与横盘 70%。滚动组按原四候选、252 日训练和 63 日验证选参，训练采用基准成本及开盘成交。各压力情景复用对应的目标仓位序列，股数仍由各自的昨日净值决定。
+- 手续费和滑点同步乘 1、2、5。每档分别在美东 09:30、09:35、10:00 的 5 分钟窗口按开盘价模拟成交，不使用窗口收盘价。窗口成交量为零则跳过，资金不足缩量，先卖后买。此延迟模型没有订单队列、部分成交或实时流动性。
+- 每条模拟路径从扣费后的 504 个组合日收益中均匀有放回地抽取连续区块，越过末日时从首日继续，末块截断至总长 504 日。相同种子使各情景使用相同区块起点。净值连乘，峰值从初始资金开始，跨区块持续计算日末回撤。
+- 分位数用升序最近秩，尾部取向上取整的 5% 条路径。worst_returns_mean 与 worst_drawdowns_mean 独立按收益最低、回撤最大取均值。loss 为期末收益低于零的占比，above_15 为最大回撤严格超过 15% 的占比。
+- 输出目录含 index.html、stress.svg、stress.json。图中数字为收益 P5 和回撤 P95。详见[研究笔记 10](research/stress.md)。

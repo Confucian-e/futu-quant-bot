@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="870" viewBox="0 0 1060 870">
+<title>重采样路径的累计收益和最大回撤分布</title>
+<rect width="1060" height="870" rx="18" fill="#f5f8fb"/>
+<g font-family="Arial,PingFang SC,sans-serif" fill="#16364b" font-size="15">
+<text x="34" y="40" font-size="23" font-weight="bold">压力测试  /  区块重采样</text>
+<text x="34" y="69">2024-12-20 至 2026-12-24　·　每组 10,000 条路径　·　区块 21 日</text>
+<text x="34" y="102">成本 × 倍数　/　延迟</text>
+<text x="380" y="102" text-anchor="middle" font-weight="bold">累计收益</text>
+<path d="M230.0 140V810" stroke="#ccd8df" stroke-dasharray="4 4"/>
+<text x="230.0" y="128" text-anchor="middle">-16.3%</text>
+<path d="M299.41593051892204 140V810" stroke="#ccd8df" stroke-dasharray="4 4"/>
+<text x="299.41593051892204" y="128" text-anchor="middle">0.0%</text>
+<path d="M530.0 140V810" stroke="#ccd8df" stroke-dasharray="4 4"/>
+<text x="530.0" y="128" text-anchor="middle">54.1%</text>
+<text x="34" y="153" font-weight="bold">固定规则</text>
+<text x="34" y="183">1×　/　0 分钟</text>
+<path d="M267.5870700123519 178H527.1225927961266" stroke="#08776d" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="378.71536710080375" cy="178" r="5" fill="#08776d"/>
+<text x="608" y="183" text-anchor="end" fill="#08776d">-7.47%</text>
+<text x="34" y="217">1×　/　5 分钟</text>
+<path d="M271.71750729968704 212H530.0" stroke="#08776d" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="382.3679235886867" cy="212" r="5" fill="#08776d"/>
+<text x="608" y="217" text-anchor="end" fill="#08776d">-6.50%</text>
+<text x="34" y="251">1×　/　30 分钟</text>
+<path d="M270.8347648801582 246H527.1861060636204" stroke="#08776d" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="380.657486179163" cy="246" r="5" fill="#08776d"/>
+<text x="608" y="251" text-anchor="end" fill="#08776d">-6.71%</text>
+<text x="34" y="285">2×　/　0 分钟</text>
+<path d="M266.9445193873592 280H523.6400620252421" stroke="#08776d" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="376.91696121638444" cy="280" r="5" fill="#08776d"/>
+<text x="608" y="285" text-anchor="end" fill="#08776d">-7.62%</text>
+<text x="34" y="319">2×　/　5 分钟</text>
+<path d="M269.1035283070537 314H526.0195674195447" stroke="#08776d" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="379.4302676884077" cy="314" r="5" fill="#08776d"/>
+<text x="608" y="319" text-anchor="end" fill="#08776d">-7.12%</text>
+<text x="34" y="353">2×　/　30 分钟</text>
+<path d="M268.981109789431 348H524.8923133714914" stroke="#08776d" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="378.6961214197187" cy="348" r="5" fill="#08776d"/>
+<text x="608" y="353" text-anchor="end" fill="#08776d">-7.14%</text>
+<text x="34" y="387">5×　/　0 分钟</text>
+<path d="M259.5441969290632 382H512.848091766658" stroke="#08776d" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="368.4736621537659" cy="382" r="5" fill="#08776d"/>
+<text x="608" y="387" text-anchor="end" fill="#08776d">-9.36%</text>
+<text x="34" y="421">5×　/　5 分钟</text>
+<path d="M261.5999474030276 416H513.9044189732849" stroke="#08776d" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="369.9199518066097" cy="416" r="5" fill="#08776d"/>
+<text x="608" y="421" text-anchor="end" fill="#08776d">-8.88%</text>
+<text x="34" y="455">5×　/　30 分钟</text>
+<path d="M262.2539097373015 450H513.3010703232446" stroke="#08776d" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="369.70854668766185" cy="450" r="5" fill="#08776d"/>
+<text x="608" y="455" text-anchor="end" fill="#08776d">-8.72%</text>
+<text x="34" y="501" font-weight="bold">滚动选参</text>
+<text x="34" y="531">1×　/　0 分钟</text>
+<path d="M237.73278818023752 526H509.4134902872776" stroke="#08776d" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="358.69610689102876" cy="526" r="5" fill="#08776d"/>
+<text x="608" y="531" text-anchor="end" fill="#08776d">-14.48%</text>
+<text x="34" y="565">1×　/　5 分钟</text>
+<path d="M243.97211212124978 560H514.1593361573621" stroke="#08776d" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="363.62210519568634" cy="560" r="5" fill="#08776d"/>
+<text x="608" y="565" text-anchor="end" fill="#08776d">-13.02%</text>
+<text x="34" y="599">1×　/　30 分钟</text>
+<path d="M242.1189630791875 594H514.0369112035576" stroke="#08776d" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="362.66704178383986" cy="594" r="5" fill="#08776d"/>
+<text x="608" y="599" text-anchor="end" fill="#08776d">-13.45%</text>
+<text x="34" y="633">2×　/　0 分钟</text>
+<path d="M238.61411086973487 628H506.9698529634772" stroke="#08776d" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="357.43127685354557" cy="628" r="5" fill="#08776d"/>
+<text x="608" y="633" text-anchor="end" fill="#08776d">-14.27%</text>
+<text x="34" y="667">2×　/　5 分钟</text>
+<path d="M241.17083955974448 662H510.4135592046461" stroke="#08776d" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="360.6752157792012" cy="662" r="5" fill="#08776d"/>
+<text x="608" y="667" text-anchor="end" fill="#08776d">-13.67%</text>
+<text x="34" y="701">2×　/　30 分钟</text>
+<path d="M239.24863929899448 696H509.4934066613811" stroke="#08776d" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="359.5127985994445" cy="696" r="5" fill="#08776d"/>
+<text x="608" y="701" text-anchor="end" fill="#08776d">-14.12%</text>
+<text x="34" y="735">5×　/　0 分钟</text>
+<path d="M230.0 730H496.2914967761773" stroke="#08776d" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="347.825192047207" cy="730" r="5" fill="#08776d"/>
+<text x="608" y="735" text-anchor="end" fill="#08776d">-16.30%</text>
+<text x="34" y="769">5×　/　5 分钟</text>
+<path d="M232.91916929528014 764H498.4807823753917" stroke="#08776d" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="350.21981586844333" cy="764" r="5" fill="#08776d"/>
+<text x="608" y="769" text-anchor="end" fill="#08776d">-15.61%</text>
+<text x="34" y="803">5×　/　30 分钟</text>
+<path d="M234.5881887825861 798H498.4123396932306" stroke="#08776d" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="351.5558436848391" cy="798" r="5" fill="#08776d"/>
+<text x="608" y="803" text-anchor="end" fill="#08776d">-15.22%</text>
+<text x="790" y="102" text-anchor="middle" font-weight="bold">最大日末回撤</text>
+<path d="M640.0 140V810" stroke="#ccd8df" stroke-dasharray="4 4"/>
+<text x="640.0" y="128" text-anchor="middle">0.0%</text>
+<path d="M940.0 140V810" stroke="#ccd8df" stroke-dasharray="4 4"/>
+<text x="940.0" y="128" text-anchor="middle">26.5%</text>
+<path d="M706.609530857604 178H867.2452846814556" stroke="#ac5421" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="761.289263766685" cy="178" r="5" fill="#ac5421"/>
+<text x="1018" y="183" text-anchor="end" fill="#ac5421">20.09%</text>
+<path d="M706.8583408259906 212H862.1489846954223" stroke="#ac5421" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="759.3040885610839" cy="212" r="5" fill="#ac5421"/>
+<text x="1018" y="217" text-anchor="end" fill="#ac5421">19.64%</text>
+<path d="M706.4427113515437 246H861.9468666089942" stroke="#ac5421" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="759.1696017849451" cy="246" r="5" fill="#ac5421"/>
+<text x="1018" y="251" text-anchor="end" fill="#ac5421">19.63%</text>
+<path d="M707.2781404326746 280H866.0592282541338" stroke="#ac5421" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="760.7063000847569" cy="280" r="5" fill="#ac5421"/>
+<text x="1018" y="285" text-anchor="end" fill="#ac5421">19.99%</text>
+<path d="M707.1421343811492 314H865.4103997846046" stroke="#ac5421" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="760.6684974919673" cy="314" r="5" fill="#ac5421"/>
+<text x="1018" y="319" text-anchor="end" fill="#ac5421">19.93%</text>
+<path d="M706.4974363328408 348H864.8554901265861" stroke="#ac5421" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="759.994820761833" cy="348" r="5" fill="#ac5421"/>
+<text x="1018" y="353" text-anchor="end" fill="#ac5421">19.88%</text>
+<path d="M708.6864560136975 382H876.0475735053599" stroke="#ac5421" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="765.3785174049488" cy="382" r="5" fill="#ac5421"/>
+<text x="1018" y="387" text-anchor="end" fill="#ac5421">20.87%</text>
+<path d="M708.8677691671076 416H872.7707874580611" stroke="#ac5421" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="763.9575762918123" cy="416" r="5" fill="#ac5421"/>
+<text x="1018" y="421" text-anchor="end" fill="#ac5421">20.58%</text>
+<path d="M708.194073496692 450H870.9988988851075" stroke="#ac5421" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="763.3889462761276" cy="450" r="5" fill="#ac5421"/>
+<text x="1018" y="455" text-anchor="end" fill="#ac5421">20.43%</text>
+<path d="M708.2455534066444 526H929.4262198331583" stroke="#ac5421" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="787.1326658899915" cy="526" r="5" fill="#ac5421"/>
+<text x="1018" y="531" text-anchor="end" fill="#ac5421">25.59%</text>
+<path d="M708.3076542712913 560H916.6920094362999" stroke="#ac5421" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="782.2329596928133" cy="560" r="5" fill="#ac5421"/>
+<text x="1018" y="565" text-anchor="end" fill="#ac5421">24.47%</text>
+<path d="M707.9906610534648 594H921.472836654006" stroke="#ac5421" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="783.6069433258542" cy="594" r="5" fill="#ac5421"/>
+<text x="1018" y="599" text-anchor="end" fill="#ac5421">24.89%</text>
+<path d="M708.5972897488014 628H925.8344304115947" stroke="#ac5421" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="785.83424651631" cy="628" r="5" fill="#ac5421"/>
+<text x="1018" y="633" text-anchor="end" fill="#ac5421">25.28%</text>
+<path d="M709.1664558278663 662H921.0443841710235" stroke="#ac5421" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="784.0424962768454" cy="662" r="5" fill="#ac5421"/>
+<text x="1018" y="667" text-anchor="end" fill="#ac5421">24.85%</text>
+<path d="M708.6550201718298 696H925.6059608575578" stroke="#ac5421" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="785.5908834437329" cy="696" r="5" fill="#ac5421"/>
+<text x="1018" y="701" text-anchor="end" fill="#ac5421">25.26%</text>
+<path d="M710.577962716523 730H940.0" stroke="#ac5421" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="791.7410284461628" cy="730" r="5" fill="#ac5421"/>
+<text x="1018" y="735" text-anchor="end" fill="#ac5421">26.53%</text>
+<path d="M711.1689926957279 764H935.0365199484653" stroke="#ac5421" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="790.0097278361166" cy="764" r="5" fill="#ac5421"/>
+<text x="1018" y="769" text-anchor="end" fill="#ac5421">26.09%</text>
+<path d="M709.721519395684 798H930.2662023605915" stroke="#ac5421" stroke-width="7" stroke-opacity=".35"/>
+<circle cx="787.8775710109215" cy="798" r="5" fill="#ac5421"/>
+<text x="1018" y="803" text-anchor="end" fill="#ac5421">25.67%</text>
+<text x="34" y="846">横线为 P5 至 P95，圆点为中位数。数字分别为收益 P5 与回撤 P95。模拟频率只描述这批历史样本。</text>
+</g></svg>

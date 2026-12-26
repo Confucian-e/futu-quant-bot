@@ -19,6 +19,7 @@
 | M12 第三阶段 | [仓位确认与机会成本](research/confirmation.md) | 完成四组参数对比、分段复核和风险调整后收益分析 |
 | M13 第一阶段 | [Walk-forward 滚动验证](research/walk.md) | 完成 252 日训练、63 日验证及跨窗口连续账户对照 |
 | M13 第二阶段 | [参数敏感性与稳定性热力图](research/sensitivity.md) | 完成共同区间验证、相邻差和候选集对照 |
+| M13 第三阶段 | [压力测试与 Monte Carlo](research/stress.md) | 完成 18 个成本与延迟情景、三档区块长度及尾部风险分析 |
 
 ## 接下来优先验证什么
 
