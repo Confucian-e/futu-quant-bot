@@ -3,8 +3,10 @@ import json
 from html import escape
 from math import ceil
 
-NAMES = {"equal": "等权", "inverse": "逆波动率", "spy": "SPY 买入持有"}
-COLORS = {"equal": "#007568", "inverse": "#485ac3", "spy": "#b45319"}
+NAMES = {"equal": "等权", "inverse": "逆波动率", "spy": "SPY 买入持有",
+         "dynamic_equal": "动态等权", "dynamic_inverse": "动态逆波动率"}
+COLORS = {"equal": "#007568", "inverse": "#485ac3", "spy": "#b45319",
+          "dynamic_equal": "#ac2961", "dynamic_inverse": "#634079"}
 
 
 def curves(result):
@@ -15,8 +17,9 @@ def curves(result):
            '<title>组合累计收益率和日末回撤</title>',
            '<rect width="1000" height="540" rx="16" fill="#f6f9fa"/>',
            '<g font-family="Arial, PingFang SC, sans-serif" fill="#203b4c">']
-    for j, (key, label) in enumerate(NAMES.items()):
-        svg.append(f'<text x="{84+210*j}" y="36" font-size="18" fill="{COLORS[key]}">━ {label}</text>')
+    for j, key in enumerate(runs):
+        label = NAMES[key]
+        svg.append(f'<text x="{84+(175 if len(runs)>3 else 210)*j}" y="36" font-size="18" fill="{COLORS[key]}">━ {label}</text>')
     for field, top, height, title in [("equity", 83, 220, "累计收益率"), ("drawdown", 372, 116, "日末回撤")]:
         values = {k: [float(d[field]/initial-1 if field == "equity" else -d[field])*100
                       for d in v["daily"]] for k,v in runs.items()}
@@ -65,6 +68,11 @@ def render(result):
     interval = "月度" if settings["frequency"] == "monthly" else "季度"
     description = (f'{interval}调仓 · 回看 {settings["lookback"]} 日 · 目标上限 {settings["cap"]:.1%} · '
                    f'初始 {settings["initial"]} USD · 每笔 {settings["fee"]} USD + {settings["bps"]} bp')
+    risk = []
+    if "risk" in result:
+        description += "<br>SPY 前 20 日 · 高波优先 20% · 低波时上涨 100%、横盘 70%、下跌 40% · 仓位变化次日开盘执行"
+        risk = [f"截至 {d['as_of']}　SPY {d['state']}　目标仓位 {d['exposure']:.0%}"
+                for d in result["risk"]["daily"]]
     data = {NAMES[k]: [[d["day"],str(d["equity"]),str(d["cash"]),d["shares"]]
                        for d in r["daily"]] for k,r in result["runs"].items()}
     return (PAGE.replace("__SYMBOLS__", escape(" / ".join(result["symbols"])))
@@ -72,6 +80,7 @@ def render(result):
             .replace("__PERIODS__", "".join(periods))
             .replace("__MATRIX__", "<tr><th>日收益</th>"+names+"</tr>"+"".join(corr))
             .replace("__SVG__", curves(result))
+            .replace("__RISK__", json.dumps(risk, ensure_ascii=False))
             .replace("__DATA__", json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")))
 
 
@@ -94,11 +103,12 @@ input{width:100%;accent-color:#08786b}output{display:block;white-space:pre-line;
 <section><h2>标的日收益相关性</h2><table>__MATRIX__</table>基于实际投资期的收盘到收盘收益。仅用于事后分析。</section>
 前一交易日收盘锁定目标，下一交易日开盘先卖后买。整股、不复权、不含分红及现金利息。回撤只看日末，初始资金计入峰值。
 <script>
-const data=__DATA__, input=document.querySelector('input'), output=document.querySelector('output');
+const risk=__RISK__, data=__DATA__, input=document.querySelector('input'), output=document.querySelector('output');
 input.max=Object.values(data)[0].length-1;input.value=input.max;
-input.oninput=()=>{output.textContent=Object.entries(data).map(([key,rows])=>{
+input.oninput=()=>{output.textContent=(risk.length?risk[input.value]+"\\n":"")+Object.entries(data).map(([key,rows])=>{
  const [day,nav,cash,qty]=rows[input.value];
  return day+'　'+key+'　权益 '+Number(nav).toFixed(2)+'　现金 '+Number(cash).toFixed(2)+'　'+
+ (risk.length?'实际仓位 '+((1-cash/nav)*100).toFixed(1)+'%　':'')+
  Object.entries(qty).map(([s,q])=>s+' × '+q).join('　')
 }).join('\\n')};input.oninput()
 </script></html>"""

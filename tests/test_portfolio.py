@@ -122,6 +122,13 @@ def test_cli_read_only_and_alignment(tmp_path, monkeypatch, capsys):
     report = json.loads(page.with_name("portfolio.json").read_text())
     assert report["runs"]["spy"]["daily"][-1]["day"] == "2025-07-03"
     assert len(report["digests"]) == 3
+    assert main(ARGS+["--dynamic-risk"]) == 0
+    page = Path(capsys.readouterr().out.splitlines()[-1])
+    assert "动态等权" in page.read_text()
+    dynamic = json.loads(page.with_name("portfolio.json").read_text())
+    assert dynamic["runs"]["spy"] == report["runs"]["spy"]
+    assert dynamic["risk"]["source"] == p.SPY
+    assert path.read_bytes() == before
     db = store.connect()
     with db:
         db.execute("UPDATE bars SET reset=1 WHERE symbol=? AND end=?",(A,times[0].isoformat()))
@@ -168,3 +175,57 @@ def test_published_study():
                 assert D(entry["net"]) == D(entry["total"])*10000
         for i in (0,2):
             assert scenarios[i]["summaries"]["equal"] == scenarios[i+1]["summaries"]["equal"]
+
+
+@pytest.mark.parametrize("prices,expected", [
+    ([100]*20+[105], "1"), ([100]*21, ".7"), ([100]*20+[95], ".4"),
+    ([100]*20+[120], ".2"), ([100]*20+[80], ".2"),
+])
+def test_spy_budget_boundaries_and_high_vol_priority(prices, expected):
+    calendar = series(prices+[101])
+    signal = p.risk_schedule(calendar, 21)[21]
+    assert signal["as_of"] == str(calendar[20].day)
+    assert signal["exposure"] == D(expected)
+
+
+def test_risk_switch_is_lagged_and_preserves_base_weights():
+    data = {s:series([100+(i*j)%7 for i in range(25)]) for j,s in enumerate([A,B],1)}
+    data[p.SPY] = series([100]*22+[120,120,120])
+    cfg = p.Settings(lookback=5, frequency="quarterly", cap=D(".6"))
+    result = p.compare(data, [A,B], cfg, dynamic=True)
+    assert {r["daily"][0]["day"] for r in result["runs"].values()} == {str(data[A][21].day)}
+    for method in ("equal", "inverse"):
+        run = result["runs"]["dynamic_"+method]
+        initial, switch = run["plans"]
+        assert initial["exposure"] == D(".7")
+        assert switch["reason"] == "risk" and switch["day"] == str(data[A][23].day)
+        assert switch["base"] == initial["base"]
+        assert max(switch["weights"].values()) <= D(".12")
+        assert abs(sum(switch["weights"].values())-D(".2")) < D("1e-20")
+        assert all(d["cash"] >= 0 for d in run["daily"])
+        assert len(result["runs"][method]["plans"]) == 1
+    data[p.SPY][22] = replace(data[p.SPY][22], close=D(100), low=D(100))
+    changed = p.compare(data, [A,B], cfg, dynamic=True)
+    assert changed["risk"]["daily"][:2] == result["risk"]["daily"][:2]
+    assert changed["risk"]["daily"][2] != result["risk"]["daily"][2]
+
+
+def test_risk_study_split_and_frozen_controls():
+    from examples.portfolio_risk import study
+    from xml.etree import ElementTree
+
+    data = {s:series([100+((i*j)%11) for i in range(85)]) for j,s in enumerate(NAMES,1)}
+    generated, svg = study(data, NAMES, {}, data[A][55].day)
+    ElementTree.fromstring(svg)
+    assert generated["periods"]["late"]["start"] == str(data[A][55].day)
+    docs = Path(__file__).resolve().parents[1]/"docs"
+    published = json.loads((docs/"research/risk.json").read_text())
+    baseline = json.loads((docs/"research/portfolio.json").read_text())
+    assert published["digests"] == baseline["digests"]
+    for method in p.METHODS:
+        assert published["periods"]["full"]["summaries"][method] == baseline["scenarios"][0]["summaries"][method]
+    for sample in (generated, published):
+        periods = sample["periods"]
+        assert periods["full"]["days"] == periods["early"]["days"] + periods["late"]["days"]
+        for period in periods.values():
+            assert sum(period["budgets"].values()) == period["days"]

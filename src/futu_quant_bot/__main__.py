@@ -88,6 +88,7 @@ def main(argv=None):
     portfolio.add_argument("--slippage-bps", default="2")
     portfolio.add_argument("--lookback", type=int, default=20)
     portfolio.add_argument("--max-weight", default="100", help="单标的目标权重上限（百分比）")
+    portfolio.add_argument("--dynamic-risk", action="store_true", help="同时比较按 SPY 前 20 日状态控制总仓位的方案")
     portfolio.add_argument("--rebalance", choices=("monthly","quarterly"), default="monthly")
     experiments = commands.add_parser("experiments", help="离线实验统计与汇总导出", allow_abbrev=False)
     experiments.add_argument("--batch")

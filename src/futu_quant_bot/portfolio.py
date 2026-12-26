@@ -10,7 +10,7 @@ from pathlib import Path
 from statistics import correlation, stdev
 from tempfile import mkdtemp
 
-from . import bars, store
+from . import bars, regimes, store
 from .timeframes import aggregate
 
 SPY = "US.SPY"
@@ -93,7 +93,24 @@ def rebalance(cash, held, target, opening, settings):
     return cash, events
 
 
-def simulate(data, symbols, method, cfg):
+def risk_schedule(calendar, first):
+    """The opening budget uses only closes available at the preceding close."""
+    if first < regimes.PERIOD + 1:
+        raise ValueError("SPY 状态预热不足")
+    schedule = {}
+    for i in range(first, len(calendar)):
+        window = calendar[i-regimes.PERIOD-1:i]
+        state, change, vol = regimes.classify([b.close for b in window])
+        trend, volatility = state.split("·")
+        exposure = D(".2") if volatility == "高波" else {
+            "上涨": D(1), "横盘": D(".7"), "下跌": D(".4")
+        }[trend]
+        schedule[i] = dict(as_of=str(window[-1].day), day=str(calendar[i].day),
+                           state=state, change=change, volatility=vol, exposure=exposure)
+    return schedule
+
+
+def simulate(data, symbols, method, cfg, *, first=None, schedule=None):
     names = [SPY] if method == "spy" else sorted(symbols)
     held = dict.fromkeys(names, 0)
     cash = peak = cfg.initial
@@ -102,17 +119,26 @@ def simulate(data, symbols, method, cfg):
     period = None
     peak_day = trough = recovery = worst_peak = None
     calendar = data[SPY]
-    for i in range(cfg.lookback+1, len(calendar)):
+    last_exposure = None
+    for i in range(first if first is not None else cfg.lookback+1, len(calendar)):
         day = calendar[i].day
         month = day.year, (day.month-1)//(3 if cfg.frequency == "quarterly" else 1)
-        if period is None or (method != "spy" and period != month):
+        exposure = schedule[i]["exposure"] if schedule is not None else D(1)
+        scheduled = period is None or (method != "spy" and period != month)
+        if scheduled:
             period = month
             history = {s: data[s][i-cfg.lookback-1:i] for s in names}
-            w = {SPY: D(1)} if method == "spy" else weights(history, cfg.cap, method == "inverse")
-            previous = {s: history[s][-1].close for s in names}
+            base = {SPY: D(1)} if method == "spy" else weights(history, cfg.cap, method == "inverse")
+        if scheduled or exposure != last_exposure:
+            last_exposure = exposure
+            w = {s: base[s]*exposure for s in names}
+            previous = {s: data[s][i-1].close for s in names}
             nav = cash + sum(held[s]*previous[s] for s in names)
             target = {s: int(nav*w[s]/previous[s]) for s in names}
             plans.append(dict(as_of=str(calendar[i-1].day), day=str(day), weights=w, target=target))
+            if schedule is not None:
+                plans[-1].update(reason="scheduled" if scheduled else "risk", base=base,
+                                 exposure=exposure, state=schedule[i]["state"])
             cash, changes = rebalance(cash, held, target, {s: data[s][i] for s in names}, cfg)
             for item in changes:
                 fees += item["fee"]
@@ -144,7 +170,7 @@ def simulate(data, symbols, method, cfg):
     return dict(summary=summary, daily=daily, orders=events, plans=plans)
 
 
-def compare(data, symbols, settings):
+def compare(data, symbols, settings, *, dynamic=False):
     if len(symbols) < 2 or len(set(symbols)) != len(symbols):
         raise ValueError("组合至少需要两个不同的标的")
     universe = sorted(set(symbols) | {SPY})
@@ -154,13 +180,22 @@ def compare(data, symbols, settings):
     for s in universe:
         if [b.end for b in data[s]] != dates:
             raise ValueError(f"{s} 与基准日期未对齐")
-    runs = {m: simulate(data, symbols, m, settings) for m in METHODS}
+    first = max(settings.lookback, regimes.PERIOD if dynamic else 0) + 1
+    runs = {m: simulate(data, symbols, m, settings, first=first) for m in METHODS}
+    extra = {}
+    if dynamic:
+        schedule = risk_schedule(data[SPY], first)
+        extra["risk"] = dict(source=SPY, period=regimes.PERIOD, trend=regimes.TREND,
+                             vol=regimes.VOL, daily=list(schedule.values()))
+        for method in ("equal", "inverse"):
+            runs["dynamic_"+method] = simulate(data, symbols, method, settings,
+                                                first=first, schedule=schedule)
     # Ex-post diagnostics only. Include the first invested day's overnight change.
-    daily = {s: list(map(float, returns(data[s][settings.lookback:]))) for s in universe}
+    daily = {s: list(map(float, returns(data[s][first-1:]))) for s in universe}
     variable = {s for s in universe if len(set(daily[s])) > 1}
     matrix = {s: {t: correlation(daily[s], daily[t]) if s in variable and t in variable else None
                   for t in universe} for s in universe}
-    return dict(symbols=sorted(symbols), settings=vars(settings), runs=runs, correlation=matrix)
+    return dict(symbols=sorted(symbols), settings=vars(settings), runs=runs, correlation=matrix, **extra)
 
 
 def load(db, symbols, start, end, now):
@@ -197,8 +232,8 @@ def run(args, parser):
         with closing(sqlite3.connect("file:data/bot.sqlite3?mode=ro", uri=True)) as db:
             db.execute("BEGIN")
             data, digests = load(db, args.symbols, start, end, datetime.now(UTC))
-        result = compare(data, args.symbols, settings)
-        result.update(digests=digests, start=args.start, end=args.end, version="portfolio-v1")
+        result = compare(data, args.symbols, settings, dynamic=args.dynamic_risk)
+        result.update(digests=digests, start=args.start, end=args.end, version="portfolio-risk-v1" if args.dynamic_risk else "portfolio-v1")
         page = render(result)
         Path("data/reports").mkdir(parents=True, exist_ok=True)
         folder = Path(mkdtemp(prefix="portfolio-", dir="data/reports"))

@@ -181,3 +181,13 @@ uv run python -m futu_quant_bot portfolio --symbol US.AAPL,US.QQQ,US.SPY --start
 - 首个 5 分钟窗口零量则跳过。卖出先于买入，每侧按代码排序。开盘跳空导致资金不足时缩小买量或跳过，绝不增加原计划股数。SPY 对照不受组合上限约束，仅首次建仓。所有方案期末保留持仓。
 - 命令输出独立的本地 HTML 路径，滑块可查看每日现金、股数和权益。同目录 portfolio.json 含配置、摘要、每日快照、调仓目标和逐笔现金变化。requested 和 filled 为带方向股数，负数代表卖出。相关矩阵为投资期收盘收益的事后统计，恒定序列显示缺失。年化波动率使用账户日收益样本标准差乘 √252，少于 20 天不展示。
 - 本地明细含成交价格，请勿提交到公开仓库。[研究笔记 05](research/portfolio.md)仅展示汇总和收益曲线。
+
+### 按 SPY 状态调整组合总仓位
+
+```bash
+uv run python -m futu_quant_bot portfolio --symbol US.AAPL,US.QQQ,US.SPY --start 2023-01-01 --end 2026-12-24 --dynamic-risk
+```
+
+开启后同时输出原三组和动态等权、动态逆波动率。五组都使用 max(20, lookback) + 1 个收盘价预热。SPY 始终使用前 20 个日收益。高波优先降至 20%，低波时上涨、横盘、下跌对应 100%、70%、40%。月初或季初重新计算基础权重，先应用单标的上限，再乘总目标仓位。期间仅在档位变化时按原基础权重重新分配，若与定期调仓重合只执行一次。跳过或缩量的订单不在次日自动补单。
+
+HTML 滑块可对照前一日信号和各组日末实际仓位。portfolio.json 的 risk.daily 保留 SPY 分类、涨跌幅、年化波动和目标仓位。动态方案 plans 中 scheduled 表示建仓或定期调仓，risk 表示额外调仓。固定 70% 对照及分段回放见[研究笔记 06](research/risk.md)。
