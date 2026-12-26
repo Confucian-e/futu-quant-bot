@@ -191,3 +191,14 @@ uv run python -m futu_quant_bot portfolio --symbol US.AAPL,US.QQQ,US.SPY --start
 开启后同时输出原三组和动态等权、动态逆波动率。五组都使用 max(20, lookback) + 1 个收盘价预热。SPY 始终使用前 20 个日收益。高波优先降至 20%，低波时上涨、横盘、下跌对应 100%、70%、40%。月初或季初重新计算基础权重，先应用单标的上限，再乘总目标仓位。期间仅在档位变化时按原基础权重重新分配，若与定期调仓重合只执行一次。跳过或缩量的订单不在次日自动补单。
 
 HTML 滑块可对照前一日信号和各组日末实际仓位。portfolio.json 的 risk.daily 保留 SPY 分类、涨跌幅、年化波动和目标仓位。动态方案 plans 中 scheduled 表示建仓或定期调仓，risk 表示额外调仓。固定 70% 对照及分段回放见[研究笔记 06](research/risk.md)。
+
+### 仓位确认与机会成本
+
+```bash
+uv run python -m futu_quant_bot portfolio --symbol US.AAPL,US.QQQ,US.SPY --start 2023-01-01 --end 2026-12-24 --dynamic-risk --confirm-days 3 --sideways-weight 90
+uv run python -m examples.portfolio_confirmation
+```
+
+两个参数仅用于动态组合。--confirm-days 接受 1–20 个交易日，默认 1。--sideways-weight 接受 41–99 的整数百分比，默认 70。首次按信号直接建仓。进入高波立即以 20% 为目标。其余仓位切换，包括退出高波，要求同一信号连续出现指定天数。等待期间遇到定期调仓，仍按生效仓位更新基础配比。risk.daily 中 signal 为原始目标，streak 为同档连续天数，exposure 为生效目标。信号只用前收盘及更早数据。
+
+各组 ratios 和 HTML 显示风险调整后收益。以 252 日年化，无风险利率和最低目标收益均为零。Sharpe 为日均收益乘 √252 除以日收益样本标准差。Sortino 将分母换成负收益的均方根，非负日按零计入全部天数。Calmar 为复合年化收益除以最大日末回撤。少于 20 个投资日或分母为零时对应比率留空。参见[研究笔记 07](research/confirmation.md)。

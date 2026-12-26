@@ -11,7 +11,7 @@ def ratio(x, y):
     return f"{x/y:.4f}" if y else None
 
 
-def performance(initial, days, drawdown, trades, exposure, benchmark):
+def risk_ratios(initial, days, drawdown):
     total = days[-1]/initial - 1
     annual = sharpe = sortino = calmar = None
     if len(days) >= 20 and min(days) > 0:
@@ -22,6 +22,11 @@ def performance(initial, days, drawdown, trades, exposure, benchmark):
         sharpe = ratio(scaled, stdev(returns))
         sortino = ratio(scaled, downside)
         calmar = ratio(annual, drawdown)
+    return dict(annual_return=percent(annual), sharpe=sharpe, sortino=sortino, calmar=calmar)
+
+
+def performance(initial, days, drawdown, trades, exposure, benchmark):
+    total = days[-1]/initial - 1
     streak = longest_loss = 0
     for pnl in trades:
         streak = streak + 1 if pnl < 0 else 0
@@ -29,8 +34,8 @@ def performance(initial, days, drawdown, trades, exposure, benchmark):
     wins = [v for v in trades if v > 0]
     losses = [-v for v in trades if v < 0]
     return dict(
-        days=len(days), total_return=percent(total), annual_return=percent(annual),
-        sharpe=sharpe, sortino=sortino, calmar=calmar, utilization=percent(exposure),
+        days=len(days), total_return=percent(total), **risk_ratios(initial, days, drawdown),
+        utilization=percent(exposure),
         longest_loss=longest_loss, expectancy=ratio(sum(trades, D(0)), len(trades)),
         closed=len(trades), win_rate=percent(D(len(wins))/len(trades) if trades else None),
         payoff=ratio(mean(wins), mean(losses)) if wins and losses else None,

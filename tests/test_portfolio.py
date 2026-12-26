@@ -229,3 +229,64 @@ def test_risk_study_split_and_frozen_controls():
         assert periods["full"]["days"] == periods["early"]["days"] + periods["late"]["days"]
         for period in periods.values():
             assert sum(period["budgets"].values()) == period["days"]
+
+
+@pytest.mark.parametrize("extra", [
+    "--confirm-days 3", "--sideways-weight 90", "--dynamic-risk --confirm-days 0",
+    "--dynamic-risk --confirm-days 21", "--dynamic-risk --sideways-weight 40",
+    "--dynamic-risk --sideways-weight 100",
+])
+def test_policy_cli_rejects_invalid_options(extra):
+    with pytest.raises(SystemExit) as exc:
+        main(ARGS+extra.split())
+    assert exc.value.code == 2
+
+
+def test_confirmation_resets_and_high_vol_bypasses_wait(monkeypatch):
+    states = ["横盘·低波", "上涨·低波", "上涨·低波", "下跌·低波",
+              "上涨·低波", "上涨·低波", "上涨·低波", "上涨·高波",
+              "横盘·低波", "横盘·低波", "横盘·低波"]
+    def classify(prices):
+        return states[int(prices[-1])-120], D(0), D(0)
+
+    monkeypatch.setattr(p.regimes, "classify", classify)
+    calendar = series(range(100,132))
+    policy = p.RiskPolicy(3, 90)
+    schedule = p.risk_schedule(calendar, 21, policy)
+    assert [d["exposure"]*100 for d in schedule.values()] == [90]*6+[100]+[20]*3+[90]
+    assert [d["streak"] for d in schedule.values()] == [1,1,2,1,1,2,3,1,1,2,3]
+    assert p.risk_schedule(calendar[:27], 21, policy) == {i:schedule[i] for i in range(21,27)}
+    assert all(d["signal"] == d["exposure"] for d in p.risk_schedule(calendar,21).values())
+
+
+def test_ratios_short_flat_and_one_year():
+    ratios = p.metrics.risk_ratios
+    assert all(v is None for v in ratios(D(1), [D(1)]*19, D(0)).values())
+    assert ratios(D(1), [D(1)]*20, D(0))["sharpe"] is None
+    result = ratios(D(100), [D(90), D(110)]*126, D(2)/11)
+    assert result["calmar"] == "0.5500"
+    assert result["annual_return"] == "10.000000%"
+    assert D(result["sortino"]) > D(result["sharpe"]) > 0
+
+
+def test_confirmation_study_matches_previous_baselines():
+    from examples.portfolio_confirmation import study
+    from xml.etree import ElementTree
+
+    data = {s:series([100+((i*j)%11) for i in range(85)]) for j,s in enumerate(NAMES,1)}
+    generated, svg = study(data, NAMES, {}, data[A][55].day)
+    ElementTree.fromstring(svg)
+    docs = Path(__file__).resolve().parents[1]/"docs"
+    published = json.loads((docs/"research/confirmation.json").read_text())
+    previous = json.loads((docs/"research/risk.json").read_text())
+    assert published["digests"] == previous["digests"]
+    for name, period in published["periods"].items():
+        for method, outcome in period["cases"]["1d_70"]["outcomes"].items():
+            prior = previous["periods"][name]["summaries"][method]
+            assert prior == {k:outcome[k] for k in prior}
+    for sample in (generated, published):
+        for period in sample["periods"].values():
+            cases = period["cases"]
+            assert set(cases) == {"1d_70","3d_70","1d_90","3d_90"}
+            assert cases["1d_70"]["waiting_days"] == cases["1d_90"]["waiting_days"] == 0
+            assert cases["3d_70"]["waiting_days"] == cases["3d_90"]["waiting_days"]

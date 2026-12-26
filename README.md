@@ -32,6 +32,8 @@
 
 **[研究笔记 04 · SPY 或 QQQ 下跌后，暂停买入 AAPL 有用吗？](docs/research/market.md)** 对照三条行情状态时间轴，再从空仓重新模拟暂停买入的效果。
 
+**[研究笔记 07 · 少调仓能多赚吗？](docs/research/confirmation.md)** 比较连续确认和提高横盘仓位对收益、回撤和交易成本的影响。
+
 **[研究笔记 06 · 动态仓位值得多交易吗？](docs/research/risk.md)** 用 SPY 状态调整仓位，与固定 70% 等权及 SPY 对照。
 
 **[研究笔记 05 · 等权和逆波动率，哪种组合回撤更小？](docs/research/portfolio.md)** AAPL、QQQ、SPY 共用 10,000 美元，比较月度与季度调仓、权重上限和 SPY 基准。

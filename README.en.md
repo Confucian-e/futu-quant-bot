@@ -22,6 +22,8 @@ Across eleven independent 63-session windows, choosing among 245 parameter sets 
 
 [Study 04](docs/research/market.md) compares SPY and QQQ as reference series, then replays AAPL with a filter on new entries.
 
+[Study 07](docs/research/confirmation.md) compares confirmation delays and sideways exposure across four risk policies.
+
 [Study 06](docs/research/risk.md) compares SPY-based exposure changes with a fixed 70% allocation across two historical periods.
 
 [Study 05](docs/research/portfolio.md) compares equal and inverse-volatility weights in a shared cash account against SPY buy-and-hold.

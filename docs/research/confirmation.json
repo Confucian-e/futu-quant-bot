@@ -1,0 +1,603 @@
+{
+  "digests": {
+    "US.AAPL": "c5a091df6fedba7fd6687433f896f7837bd584e79e24f68e72f5719c64616b6e",
+    "US.QQQ": "dd3405986a54d0f89a5069ef6f84d92f3e85fb78194df444fb0b889a2e2b6b67",
+    "US.SPY": "e641c86b0543754ec5584422f12581cb8b657248f305af730cc141da52a42465"
+  },
+  "settings": {
+    "initial": "10000",
+    "fee": "0.50",
+    "bps": "2",
+    "cap": "1",
+    "lookback": 20,
+    "frequency": "monthly"
+  },
+  "split": "2025-01-01",
+  "periods": {
+    "full": {
+      "start": "2023-02-02",
+      "end": "2026-12-24",
+      "days": 978,
+      "cases": {
+        "1d_70": {
+          "policy": {
+            "confirm_days": 1,
+            "sideways_weight": 70
+          },
+          "outcomes": {
+            "dynamic_equal": {
+              "net": "5252.7718450",
+              "total": "0.5252771845",
+              "max_drawdown": "0.1348598332489748311364918588",
+              "annual_vol": "0.1055239823903241026864451990",
+              "peak_day": "2024-12-26",
+              "trough_day": "2025-05-23",
+              "recovery_day": "2025-10-08",
+              "fees": "136.00",
+              "slippage": "64.8231550",
+              "turnover_usd": "324115.775",
+              "fills": 272,
+              "reduced": 0,
+              "cash_fraction": "0.3510176452179717861410770527",
+              "annual_return": "11.491881%",
+              "sharpe": "1.0839",
+              "sortino": "1.5391",
+              "calmar": "0.8521"
+            },
+            "dynamic_inverse": {
+              "net": "4444.2705690",
+              "total": "0.4444270569",
+              "max_drawdown": "0.1322065291548894491677067285",
+              "annual_vol": "0.09958925218397172611650433311",
+              "peak_day": "2024-12-26",
+              "trough_day": "2025-04-08",
+              "recovery_day": "2025-10-08",
+              "fees": "162.00",
+              "slippage": "71.5344310",
+              "turnover_usd": "357672.155",
+              "fills": 324,
+              "reduced": 0,
+              "cash_fraction": "0.3561184837734279243896233788",
+              "annual_return": "9.938185%",
+              "sharpe": "1.0014",
+              "sortino": "1.4130",
+              "calmar": "0.7517"
+            }
+          },
+          "waiting_days": 0
+        },
+        "1d_90": {
+          "policy": {
+            "confirm_days": 1,
+            "sideways_weight": 90
+          },
+          "outcomes": {
+            "dynamic_equal": {
+              "net": "6729.4286180",
+              "total": "0.6729428618",
+              "max_drawdown": "0.1691990959649035354659610181",
+              "annual_vol": "0.1325689538548546832653853254",
+              "peak_day": "2024-12-26",
+              "trough_day": "2025-04-08",
+              "recovery_day": "2025-10-20",
+              "fees": "130.00",
+              "slippage": "52.8613820",
+              "turnover_usd": "264306.910",
+              "fills": 260,
+              "reduced": 1,
+              "cash_fraction": "0.1825798291987313020708003428",
+              "annual_return": "14.178436%",
+              "sharpe": "1.0668",
+              "sortino": "1.5117",
+              "calmar": "0.8380"
+            },
+            "dynamic_inverse": {
+              "net": "5490.0246220",
+              "total": "0.5490024622",
+              "max_drawdown": "0.1696256643954386916321504414",
+              "annual_vol": "0.1255812873264914003691476827",
+              "peak_day": "2024-12-26",
+              "trough_day": "2025-04-08",
+              "recovery_day": "2025-10-27",
+              "fees": "158.00",
+              "slippage": "60.5153780",
+              "turnover_usd": "302576.890",
+              "fills": 316,
+              "reduced": 1,
+              "cash_fraction": "0.1902929094498302481892154003",
+              "annual_return": "11.936180%",
+              "sharpe": "0.9610",
+              "sortino": "1.3481",
+              "calmar": "0.7037"
+            }
+          },
+          "waiting_days": 0
+        },
+        "3d_70": {
+          "policy": {
+            "confirm_days": 3,
+            "sideways_weight": 70
+          },
+          "outcomes": {
+            "dynamic_equal": {
+              "net": "4752.48455128",
+              "total": "0.475248455128",
+              "max_drawdown": "0.1485816944337672612938243997",
+              "annual_vol": "0.1077574415359320860823133556",
+              "peak_day": "2024-12-26",
+              "trough_day": "2025-05-23",
+              "recovery_day": "2025-10-27",
+              "fees": "58.00",
+              "slippage": "28.28384872",
+              "turnover_usd": "141419.2436",
+              "fills": 116,
+              "reduced": 0,
+              "cash_fraction": "0.3564136270356386827662794467",
+              "annual_return": "10.537915%",
+              "sharpe": "0.9839",
+              "sortino": "1.3857",
+              "calmar": "0.7092"
+            },
+            "dynamic_inverse": {
+              "net": "4113.74265308",
+              "total": "0.411374265308",
+              "max_drawdown": "0.1370250265225337840707423241",
+              "annual_vol": "0.1012563082867493637946376009",
+              "peak_day": "2024-12-26",
+              "trough_day": "2025-05-23",
+              "recovery_day": "2025-10-27",
+              "fees": "91.00",
+              "slippage": "37.13674692",
+              "turnover_usd": "185683.7346",
+              "fills": 182,
+              "reduced": 0,
+              "cash_fraction": "0.3612752153938867990210773471",
+              "annual_return": "9.284385%",
+              "sharpe": "0.9276",
+              "sortino": "1.3035",
+              "calmar": "0.6776"
+            }
+          },
+          "waiting_days": 96
+        },
+        "3d_90": {
+          "policy": {
+            "confirm_days": 3,
+            "sideways_weight": 90
+          },
+          "outcomes": {
+            "dynamic_equal": {
+              "net": "6016.37144756",
+              "total": "0.601637144756",
+              "max_drawdown": "0.1807630768037930574503655537",
+              "annual_vol": "0.1360510489374718787239041604",
+              "peak_day": "2024-12-26",
+              "trough_day": "2025-05-23",
+              "recovery_day": "2025-10-27",
+              "fees": "57.00",
+              "slippage": "26.14235244",
+              "turnover_usd": "130711.7622",
+              "fills": 114,
+              "reduced": 0,
+              "cash_fraction": "0.1857793262309122728697453677",
+              "annual_return": "12.904116%",
+              "sharpe": "0.9604",
+              "sortino": "1.3506",
+              "calmar": "0.7139"
+            },
+            "dynamic_inverse": {
+              "net": "5228.35793436",
+              "total": "0.522835793436",
+              "max_drawdown": "0.1754706832414968240453541259",
+              "annual_vol": "0.1287437131365265778989798590",
+              "peak_day": "2024-12-26",
+              "trough_day": "2025-05-23",
+              "recovery_day": "2025-12-02",
+              "fees": "89.00",
+              "slippage": "36.50186564",
+              "turnover_usd": "182509.3282",
+              "fills": 178,
+              "reduced": 0,
+              "cash_fraction": "0.1922997649682377415719523390",
+              "annual_return": "11.445871%",
+              "sharpe": "0.9064",
+              "sortino": "1.2677",
+              "calmar": "0.6523"
+            }
+          },
+          "waiting_days": 96
+        }
+      }
+    },
+    "early": {
+      "start": "2023-02-02",
+      "end": "2024-12-31",
+      "days": 481,
+      "cases": {
+        "1d_70": {
+          "policy": {
+            "confirm_days": 1,
+            "sideways_weight": 70
+          },
+          "outcomes": {
+            "dynamic_equal": {
+              "net": "2946.4164180",
+              "total": "0.2946416418",
+              "max_drawdown": "0.0834503518174221695691526140",
+              "annual_vol": "0.1040808877390321771825996759",
+              "peak_day": "2023-07-31",
+              "trough_day": "2023-10-26",
+              "recovery_day": "2023-12-07",
+              "fees": "91.50",
+              "slippage": "40.0935820",
+              "turnover_usd": "200467.910",
+              "fills": 183,
+              "reduced": 0,
+              "cash_fraction": "0.3171561838020613507440179206",
+              "annual_return": "14.486985%",
+              "sharpe": "1.3522",
+              "sortino": "1.9691",
+              "calmar": "1.7360"
+            },
+            "dynamic_inverse": {
+              "net": "2646.2776770",
+              "total": "0.2646277677",
+              "max_drawdown": "0.0817375662773244428769974458",
+              "annual_vol": "0.09912064191857404599774598294",
+              "peak_day": "2023-07-31",
+              "trough_day": "2023-10-26",
+              "recovery_day": "2023-12-07",
+              "fees": "103.00",
+              "slippage": "42.8373230",
+              "turnover_usd": "214186.615",
+              "fills": 206,
+              "reduced": 0,
+              "cash_fraction": "0.3195532935046570004600941973",
+              "annual_return": "13.088680%",
+              "sharpe": "1.2907",
+              "sortino": "1.8630",
+              "calmar": "1.6013"
+            }
+          },
+          "waiting_days": 0
+        },
+        "1d_90": {
+          "policy": {
+            "confirm_days": 1,
+            "sideways_weight": 90
+          },
+          "outcomes": {
+            "dynamic_equal": {
+              "net": "3994.6982890",
+              "total": "0.3994698289",
+              "max_drawdown": "0.1100514392047257467064355334",
+              "annual_vol": "0.1316616683598806403186877577",
+              "peak_day": "2023-07-31",
+              "trough_day": "2023-10-26",
+              "recovery_day": "2023-12-12",
+              "fees": "86.00",
+              "slippage": "26.0967110",
+              "turnover_usd": "130483.555",
+              "fills": 172,
+              "reduced": 0,
+              "cash_fraction": "0.1399237588611295740008775264",
+              "annual_return": "19.253612%",
+              "sharpe": "1.4036",
+              "sortino": "2.0615",
+              "calmar": "1.7495"
+            },
+            "dynamic_inverse": {
+              "net": "3475.7910440",
+              "total": "0.3475791044",
+              "max_drawdown": "0.1086537680208297329463342534",
+              "annual_vol": "0.1244500628254850584226987525",
+              "peak_day": "2023-07-31",
+              "trough_day": "2023-10-26",
+              "recovery_day": "2023-12-12",
+              "fees": "101.00",
+              "slippage": "30.1389560",
+              "turnover_usd": "150694.780",
+              "fills": 202,
+              "reduced": 0,
+              "cash_fraction": "0.1509010058144034068137853660",
+              "annual_return": "16.916171%",
+              "sharpe": "1.3184",
+              "sortino": "1.9140",
+              "calmar": "1.5569"
+            }
+          },
+          "waiting_days": 0
+        },
+        "3d_70": {
+          "policy": {
+            "confirm_days": 3,
+            "sideways_weight": 70
+          },
+          "outcomes": {
+            "dynamic_equal": {
+              "net": "3178.49806248",
+              "total": "0.317849806248",
+              "max_drawdown": "0.0822849734472094381917321968",
+              "annual_vol": "0.1025273624690946240847849825",
+              "peak_day": "2023-07-31",
+              "trough_day": "2023-10-26",
+              "recovery_day": "2023-12-08",
+              "fees": "31.00",
+              "slippage": "13.80433752",
+              "turnover_usd": "69021.6876",
+              "fills": 62,
+              "reduced": 0,
+              "cash_fraction": "0.3287287040771530830085892788",
+              "annual_return": "15.557670%",
+              "sharpe": "1.4619",
+              "sortino": "2.1524",
+              "calmar": "1.8907"
+            },
+            "dynamic_inverse": {
+              "net": "2872.89838248",
+              "total": "0.287289838248",
+              "max_drawdown": "0.0804530508866383664964727760",
+              "annual_vol": "0.09712823537187959844086054170",
+              "peak_day": "2023-07-31",
+              "trough_day": "2023-10-26",
+              "recovery_day": "2023-12-07",
+              "fees": "49.00",
+              "slippage": "17.94401752",
+              "turnover_usd": "89720.0876",
+              "fills": 98,
+              "reduced": 0,
+              "cash_fraction": "0.3342475269488106983053249378",
+              "annual_return": "14.145914%",
+              "sharpe": "1.4110",
+              "sortino": "2.0649",
+              "calmar": "1.7583"
+            }
+          },
+          "waiting_days": 62
+        },
+        "3d_90": {
+          "policy": {
+            "confirm_days": 3,
+            "sideways_weight": 90
+          },
+          "outcomes": {
+            "dynamic_equal": {
+              "net": "4057.16071816",
+              "total": "0.405716071816",
+              "max_drawdown": "0.1117139826031549493729502610",
+              "annual_vol": "0.1312415753802884935149542341",
+              "peak_day": "2023-07-31",
+              "trough_day": "2023-10-26",
+              "recovery_day": "2023-12-12",
+              "fees": "29.50",
+              "slippage": "11.53008184",
+              "turnover_usd": "57650.4092",
+              "fills": 59,
+              "reduced": 0,
+              "cash_fraction": "0.1431232346900898770971119266",
+              "annual_return": "19.532174%",
+              "sharpe": "1.4254",
+              "sortino": "2.0891",
+              "calmar": "1.7484"
+            },
+            "dynamic_inverse": {
+              "net": "3773.89488116",
+              "total": "0.377389488116",
+              "max_drawdown": "0.1061876477362302253607939044",
+              "annual_vol": "0.1247628099929060174195650819",
+              "peak_day": "2023-07-31",
+              "trough_day": "2023-10-26",
+              "recovery_day": "2023-12-08",
+              "fees": "49.50",
+              "slippage": "17.13091884",
+              "turnover_usd": "85654.5942",
+              "fills": 99,
+              "reduced": 0,
+              "cash_fraction": "0.1504440736879963699682217105",
+              "annual_return": "18.264125%",
+              "sharpe": "1.4073",
+              "sortino": "2.0519",
+              "calmar": "1.7200"
+            }
+          },
+          "waiting_days": 62
+        }
+      }
+    },
+    "late": {
+      "start": "2025-01-02",
+      "end": "2026-12-24",
+      "days": 497,
+      "cases": {
+        "1d_70": {
+          "policy": {
+            "confirm_days": 1,
+            "sideways_weight": 70
+          },
+          "outcomes": {
+            "dynamic_equal": {
+              "net": "1889.2362640",
+              "total": "0.1889236264",
+              "max_drawdown": "0.1228637186977212820870582556",
+              "annual_vol": "0.1030180495089039214445170411",
+              "peak_day": "2025-02-19",
+              "trough_day": "2025-04-08",
+              "recovery_day": "2025-09-19",
+              "fees": "46.50",
+              "slippage": "19.9837360",
+              "turnover_usd": "99918.680",
+              "fills": 93,
+              "reduced": 0,
+              "cash_fraction": "0.4098563444964740268758966918",
+              "annual_return": "9.170734%",
+              "sharpe": "0.9034",
+              "sortino": "1.2744",
+              "calmar": "0.7464"
+            },
+            "dynamic_inverse": {
+              "net": "1394.1382810",
+              "total": "0.1394138281",
+              "max_drawdown": "0.1274341207165467652067497384",
+              "annual_vol": "0.09847333548780105267640102449",
+              "peak_day": "2025-02-19",
+              "trough_day": "2025-04-08",
+              "recovery_day": "2025-10-02",
+              "fees": "56.50",
+              "slippage": "22.6067190",
+              "turnover_usd": "113033.595",
+              "fills": 113,
+              "reduced": 0,
+              "cash_fraction": "0.4035591462877692898106737376",
+              "annual_return": "6.841483%",
+              "sharpe": "0.7214",
+              "sortino": "1.0014",
+              "calmar": "0.5369"
+            }
+          },
+          "waiting_days": 0
+        },
+        "1d_90": {
+          "policy": {
+            "confirm_days": 1,
+            "sideways_weight": 90
+          },
+          "outcomes": {
+            "dynamic_equal": {
+              "net": "2013.3735820",
+              "total": "0.2013373582",
+              "max_drawdown": "0.1548560159473869128624611414",
+              "annual_vol": "0.1298476816979437364311626799",
+              "peak_day": "2025-02-19",
+              "trough_day": "2025-04-08",
+              "recovery_day": "2025-09-22",
+              "fees": "42.00",
+              "slippage": "19.8964180",
+              "turnover_usd": "99482.090",
+              "fills": 84,
+              "reduced": 1,
+              "cash_fraction": "0.2432289199009156571479159956",
+              "annual_return": "9.747216%",
+              "sharpe": "0.7815",
+              "sortino": "1.0780",
+              "calmar": "0.6294"
+            },
+            "dynamic_inverse": {
+              "net": "1451.0683780",
+              "total": "0.1451068378",
+              "max_drawdown": "0.1589610867693925747070619190",
+              "annual_vol": "0.1224137735290362117198748315",
+              "peak_day": "2025-02-19",
+              "trough_day": "2025-04-08",
+              "recovery_day": "2025-10-20",
+              "fees": "55.00",
+              "slippage": "25.1316220",
+              "turnover_usd": "125658.110",
+              "fills": 110,
+              "reduced": 1,
+              "cash_fraction": "0.2545029322426978826639055270",
+              "annual_return": "7.111823%",
+              "sharpe": "0.6227",
+              "sortino": "0.8456",
+              "calmar": "0.4474"
+            }
+          },
+          "waiting_days": 0
+        },
+        "3d_70": {
+          "policy": {
+            "confirm_days": 3,
+            "sideways_weight": 70
+          },
+          "outcomes": {
+            "dynamic_equal": {
+              "net": "1295.1549578",
+              "total": "0.12951549578",
+              "max_drawdown": "0.1271669517946718892276747306",
+              "annual_vol": "0.1061045190593585306263604757",
+              "peak_day": "2025-02-19",
+              "trough_day": "2025-05-23",
+              "recovery_day": "2025-10-20",
+              "fees": "25.50",
+              "slippage": "10.9860422",
+              "turnover_usd": "54930.211",
+              "fills": 51,
+              "reduced": 0,
+              "cash_fraction": "0.4146184784417889771766135225",
+              "annual_return": "6.369857%",
+              "sharpe": "0.6352",
+              "sortino": "0.8760",
+              "calmar": "0.5009"
+            },
+            "dynamic_inverse": {
+              "net": "974.7189316",
+              "total": "0.09747189316",
+              "max_drawdown": "0.1304070568446498961314771938",
+              "annual_vol": "0.1030903001350594552505213932",
+              "peak_day": "2025-02-19",
+              "trough_day": "2025-05-23",
+              "recovery_day": "2025-10-27",
+              "fees": "39.00",
+              "slippage": "15.1430684",
+              "turnover_usd": "75715.342",
+              "fills": 78,
+              "reduced": 0,
+              "cash_fraction": "0.4057084034942623287429328499",
+              "annual_return": "4.828933%",
+              "sharpe": "0.5091",
+              "sortino": "0.6965",
+              "calmar": "0.3703"
+            }
+          },
+          "waiting_days": 34
+        },
+        "3d_90": {
+          "policy": {
+            "confirm_days": 3,
+            "sideways_weight": 90
+          },
+          "outcomes": {
+            "dynamic_equal": {
+              "net": "1499.8330832",
+              "total": "0.14998330832",
+              "max_drawdown": "0.1645307005251658020475027028",
+              "annual_vol": "0.1361602989463161306493140705",
+              "peak_day": "2025-02-19",
+              "trough_day": "2025-05-23",
+              "recovery_day": "2025-10-20",
+              "fees": "27.50",
+              "slippage": "12.1209168",
+              "turnover_usd": "60604.584",
+              "fills": 55,
+              "reduced": 0,
+              "cash_fraction": "0.2511909743612711365877561155",
+              "annual_return": "7.342863%",
+              "sharpe": "0.5887",
+              "sortino": "0.8042",
+              "calmar": "0.4463"
+            },
+            "dynamic_inverse": {
+              "net": "1011.7698142",
+              "total": "0.10117698142",
+              "max_drawdown": "0.1619196771760566929542886986",
+              "annual_vol": "0.1303107594070607440010937123",
+              "peak_day": "2025-02-19",
+              "trough_day": "2025-04-08",
+              "recovery_day": "2025-10-27",
+              "fees": "39.50",
+              "slippage": "16.4391858",
+              "turnover_usd": "82195.929",
+              "fills": 79,
+              "reduced": 0,
+              "cash_fraction": "0.2452469179142144295104446",
+              "annual_return": "5.008228%",
+              "sharpe": "0.4404",
+              "sortino": "0.5945",
+              "calmar": "0.3093"
+            }
+          },
+          "waiting_days": 34
+        }
+      }
+    }
+  }
+}

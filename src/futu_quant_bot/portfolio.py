@@ -10,7 +10,7 @@ from pathlib import Path
 from statistics import correlation, stdev
 from tempfile import mkdtemp
 
-from . import bars, regimes, store
+from . import bars, metrics, regimes, store
 from .timeframes import aggregate
 
 SPY = "US.SPY"
@@ -93,20 +93,37 @@ def rebalance(cash, held, target, opening, settings):
     return cash, events
 
 
-def risk_schedule(calendar, first):
+@dataclass(frozen=True)
+class RiskPolicy:
+    confirm_days: int = 1
+    sideways_weight: int = 70
+
+    def __post_init__(self):
+        if not 1 <= self.confirm_days <= 20 or not 40 < self.sideways_weight < 100:
+            raise ValueError("确认天数需为 1–20，横盘仓位需介于下跌和上涨档之间（41–99）")
+
+
+def risk_schedule(calendar, first, policy=RiskPolicy()):
     """The opening budget uses only closes available at the preceding close."""
     if first < regimes.PERIOD + 1:
         raise ValueError("SPY 状态预热不足")
     schedule = {}
+    active = previous = None
+    streak = 0
     for i in range(first, len(calendar)):
         window = calendar[i-regimes.PERIOD-1:i]
         state, change, vol = regimes.classify([b.close for b in window])
         trend, volatility = state.split("·")
-        exposure = D(".2") if volatility == "高波" else {
-            "上涨": D(1), "横盘": D(".7"), "下跌": D(".4")
+        signal = D(".2") if volatility == "高波" else {
+            "上涨": D(1), "横盘": D(policy.sideways_weight)/100, "下跌": D(".4")
         }[trend]
+        streak = streak+1 if signal == previous else 1
+        previous = signal
+        # Open at the first known budget. Never delay a high-volatility cut.
+        if active is None or volatility == "高波" or streak >= policy.confirm_days:
+            active = signal
         schedule[i] = dict(as_of=str(window[-1].day), day=str(calendar[i].day),
-                           state=state, change=change, volatility=vol, exposure=exposure)
+                           state=state, change=change, volatility=vol, signal=signal, streak=streak, exposure=active)
     return schedule
 
 
@@ -167,10 +184,11 @@ def simulate(data, symbols, method, cfg, *, first=None, schedule=None):
                    fills=sum(bool(e["filled"]) for e in events),
                    reduced=sum(e["filled"] != e["requested"] for e in events),
                    cash_fraction=sum(d["cash"]/d["equity"] for d in daily)/len(daily))
-    return dict(summary=summary, daily=daily, orders=events, plans=plans)
+    return dict(summary=summary, ratios=metrics.risk_ratios(cfg.initial, path[1:], drawdown),
+                daily=daily, orders=events, plans=plans)
 
 
-def compare(data, symbols, settings, *, dynamic=False):
+def compare(data, symbols, settings, *, dynamic=False, policy=None):
     if len(symbols) < 2 or len(set(symbols)) != len(symbols):
         raise ValueError("组合至少需要两个不同的标的")
     universe = sorted(set(symbols) | {SPY})
@@ -183,10 +201,13 @@ def compare(data, symbols, settings, *, dynamic=False):
     first = max(settings.lookback, regimes.PERIOD if dynamic else 0) + 1
     runs = {m: simulate(data, symbols, m, settings, first=first) for m in METHODS}
     extra = {}
+    if policy is not None and not dynamic:
+        raise ValueError("动态仓位参数需要 --dynamic-risk")
     if dynamic:
-        schedule = risk_schedule(data[SPY], first)
+        policy = policy or RiskPolicy()
+        schedule = risk_schedule(data[SPY], first, policy)
         extra["risk"] = dict(source=SPY, period=regimes.PERIOD, trend=regimes.TREND,
-                             vol=regimes.VOL, daily=list(schedule.values()))
+                             vol=regimes.VOL, policy=vars(policy), daily=list(schedule.values()))
         for method in ("equal", "inverse"):
             runs["dynamic_"+method] = simulate(data, symbols, method, settings,
                                                 first=first, schedule=schedule)
@@ -220,6 +241,13 @@ def load(db, symbols, start, end, now):
 def run(args, parser):
     from .portfolio_chart import render
 
+    if not args.dynamic_risk and (args.confirm_days is not None or args.sideways_weight is not None):
+        parser.error("确认天数和横盘仓位需要 --dynamic-risk")
+    try:
+        policy = RiskPolicy(args.confirm_days if args.confirm_days is not None else 1,
+                            args.sideways_weight if args.sideways_weight is not None else 70)
+    except ValueError as exc:
+        parser.error(str(exc))
     try:
         settings = Settings(D(args.initial), D(args.fee), D(args.slippage_bps),
                             D(args.max_weight)/100, args.lookback, args.rebalance)
@@ -232,8 +260,9 @@ def run(args, parser):
         with closing(sqlite3.connect("file:data/bot.sqlite3?mode=ro", uri=True)) as db:
             db.execute("BEGIN")
             data, digests = load(db, args.symbols, start, end, datetime.now(UTC))
-        result = compare(data, args.symbols, settings, dynamic=args.dynamic_risk)
-        result.update(digests=digests, start=args.start, end=args.end, version="portfolio-risk-v1" if args.dynamic_risk else "portfolio-v1")
+        result = compare(data, args.symbols, settings, dynamic=args.dynamic_risk,
+                         policy=policy if args.dynamic_risk else None)
+        result.update(digests=digests, start=args.start, end=args.end, version="portfolio-risk-v2" if args.dynamic_risk else "portfolio-v1")
         page = render(result)
         Path("data/reports").mkdir(parents=True, exist_ok=True)
         folder = Path(mkdtemp(prefix="portfolio-", dir="data/reports"))

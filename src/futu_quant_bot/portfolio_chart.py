@@ -9,17 +9,17 @@ COLORS = {"equal": "#007568", "inverse": "#485ac3", "spy": "#b45319",
           "dynamic_equal": "#ac2961", "dynamic_inverse": "#634079"}
 
 
-def curves(result):
+def curves(result, labels=NAMES, colors=COLORS):
     runs, initial = result["runs"], result["settings"]["initial"]
-    days = runs["spy"]["daily"]
+    days = next(iter(runs.values()))["daily"]
     x = lambda i: 84+856*i/max(1, len(days)-1)
     svg = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 540" width="1000" height="540">',
            '<title>组合累计收益率和日末回撤</title>',
            '<rect width="1000" height="540" rx="16" fill="#f6f9fa"/>',
            '<g font-family="Arial, PingFang SC, sans-serif" fill="#203b4c">']
     for j, key in enumerate(runs):
-        label = NAMES[key]
-        svg.append(f'<text x="{84+(175 if len(runs)>3 else 210)*j}" y="36" font-size="18" fill="{COLORS[key]}">━ {label}</text>')
+        label = labels[key]
+        svg.append(f'<text x="{84+(175 if len(runs)>3 else 210)*j}" y="36" font-size="18" fill="{colors[key]}">━ {label}</text>')
     for field, top, height, title in [("equity", 83, 220, "累计收益率"), ("drawdown", 372, 116, "日末回撤")]:
         values = {k: [float(d[field]/initial-1 if field == "equity" else -d[field])*100
                       for d in v["daily"]] for k,v in runs.items()}
@@ -34,7 +34,7 @@ def curves(result):
             svg.append(f'<text x="74" y="{yy+5}" text-anchor="end" font-size="14">{t:g}%</text>')
         for key, series in values.items():
             coords = " ".join(f"{x(i):.2f},{top+height*(high-v)/(high-low):.2f}" for i,v in enumerate(series))
-            svg.append(f'<polyline points="{coords}" fill="none" stroke="{COLORS[key]}" stroke-width="2"/>')
+            svg.append(f'<polyline points="{coords}" fill="none" stroke="{colors[key]}" stroke-width="2"/>')
     for i in sorted({round((len(days)-1)*j/4) for j in range(5)}):
         svg.append(f'<text x="{x(i)}" y="519" text-anchor="middle" font-size="15">{days[i]["day"]}</text>')
     return "\n".join(svg+["</g></svg>\n"])
@@ -52,6 +52,7 @@ def render(result):
                        f"<td>{s['trough_day'] or '—'}</td><td>{recovery}</td></tr>")
         cells = [NAMES[key], f'{s["total"]:+.2%}', f'{s["max_drawdown"]:.2%}', vol,
                  f'{s["cash_fraction"]:.2%}', s["fills"], s["reduced"], f'{s["fees"]+s["slippage"]:.2f}']
+        cells.extend(run["ratios"][k] or "—" for k in ("sharpe", "sortino", "calmar"))
         rows.append("<tr>"+"".join(f"<td>{v}</td>" for v in cells)+"</tr>")
     names = "".join(f"<th>{escape(s)}</th>" for s in matrix)
     corr = []
@@ -70,8 +71,10 @@ def render(result):
                    f'初始 {settings["initial"]} USD · 每笔 {settings["fee"]} USD + {settings["bps"]} bp')
     risk = []
     if "risk" in result:
-        description += "<br>SPY 前 20 日 · 高波优先 20% · 低波时上涨 100%、横盘 70%、下跌 40% · 仓位变化次日开盘执行"
-        risk = [f"截至 {d['as_of']}　SPY {d['state']}　目标仓位 {d['exposure']:.0%}"
+        policy = result["risk"]["policy"]
+        description += (f"<br>SPY 前 20 日 · 高波立即降至 20% · 低波上涨 100%、横盘 {policy['sideways_weight']}%、下跌 40%"
+                        f" · 首次直接建仓，之后连续确认 {policy['confirm_days']} 日")
+        risk = [f"截至 {d['as_of']}　SPY {d['state']}　信号 {d['signal']:.0%} 连续 {d['streak']} 日　目标仓位 {d['exposure']:.0%}"
                 for d in result["risk"]["daily"]]
     data = {NAMES[k]: [[d["day"],str(d["equity"]),str(d["cash"]),d["shares"]]
                        for d in r["daily"]] for k,r in result["runs"].items()}
@@ -97,7 +100,7 @@ td:first-child,th:first-child{text-align:left}svg{width:100%;height:auto;min-wid
 input{width:100%;accent-color:#08786b}output{display:block;white-space:pre-line;font-variant-numeric:tabular-nums}
 </style>
 <small>离线组合研究　/　RTH　/　USD</small><h1>__SYMBOLS__</h1>__DESCRIPTION__
-<section><table><tr><th>方案<th>累计收益<th>最大回撤<th>年化波动<th>平均现金占比<th>成交<th>缩量或跳过<th>总成本</tr>__ROWS__</table></section>
+<section><table><tr><th>方案<th>累计收益<th>最大回撤<th>年化波动<th>平均现金占比<th>成交<th>缩量或跳过<th>总成本<th>Sharpe<th>Sortino<th>Calmar</tr>__ROWS__</table></section>
 <section>__SVG__<h2>逐日核对</h2><input aria-label="选择交易日" type="range" min="0"><output></output></section>
 <section><h2>最大回撤区间</h2><table><tr><th>方案<th>前高<th>谷底<th>首次收复前高</tr>__PERIODS__</table></section>
 <section><h2>标的日收益相关性</h2><table>__MATRIX__</table>基于实际投资期的收盘到收盘收益。仅用于事后分析。</section>

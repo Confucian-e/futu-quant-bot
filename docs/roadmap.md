@@ -16,6 +16,7 @@
 | M11 第二阶段 | [ETF 参照、暂停买入实验与跨标的对照](research/market.md) | 已完成 AAPL、SPY、QQQ 样本内研究，保留原在线策略 |
 | M12 | [共享资金组合与风险分析](research/portfolio.md) | 完成三标的月度、季度和目标权重上限对比 |
 | M12 第二阶段 | [动态风险管理](research/risk.md) | 完成 SPY 分档、固定仓位对照及分段复核 |
+| M12 第三阶段 | [仓位确认与机会成本](research/confirmation.md) | 完成四组参数对比、分段复核和风险调整后收益分析 |
 
 ## 接下来优先验证什么
 
