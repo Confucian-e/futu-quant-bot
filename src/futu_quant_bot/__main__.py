@@ -93,6 +93,8 @@ def main(argv=None):
     output.add_argument("--monthly", action="store_true", help="按美东月份汇总权益变化")
     output.add_argument("--chart", action="store_true", help="生成本地交互式权益和回撤图")
     output.add_argument("--trades-chart", action="store_true", help="离线 K 线与交易复盘")
+    output.add_argument("--regimes", action="store_true", help="按前期趋势与波动分组核对盈亏")
+    output.add_argument("--regime-days", action="store_true", help="导出逐日状态和盈亏 CSV")
     output.add_argument("--audit", action="store_true", help="只读核对在线决策快照、缓存和模拟订单")
     output.add_argument("--curve", action="store_true", help="输出逐根权益曲线 CSV")
     output.add_argument("--details", action="store_true", help="列出信号、拒绝和订单结果")

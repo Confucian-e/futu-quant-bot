@@ -18,6 +18,8 @@ Open [the interactive study](docs/research/aapl.html) locally to explore three c
 
 Across eleven independent 63-session windows, choosing among 245 parameter sets using the prior 252 sessions beat the default in five windows. Mean returns were 1.15% for rolling selection and 1.43% for fixed parameters. The same AAPL sample informed the study design. [Study notes](docs/research/macd.md) · [Parameter grid](docs/assets/macd-grid.svg)
 
+[Study 03](docs/research/regimes.md) groups daily P&L by prior trend and volatility for six strategies. Labels use only previous closes and never feed into order decisions.
+
 ## Try a synthetic round trip
 
 On macOS with uv and Python 3.12, run from the repository root.

@@ -129,3 +129,14 @@ uv run python -m futu_quant_bot report --run-id RUN_ID --trades-chart
 菱形表示交叉或入场信号，即便持仓不变也可能出现。三角形表示成交，叉号表示撤销。时间指撮合窗口结束时刻。卖出成交处给出扣除双边成本的单笔盈亏。图表读取完整回放和当前行情缓存，摘要不一致时拒绝绘制。生成后不依赖网络，文件包含行情和策略明细，仅供本地使用。
 
 [阅读 MACD 参数稳定性研究](research/macd.md)
+
+## M11 趋势与波动归因
+
+```bash
+uv run python -m futu_quant_bot report --run-id RUN_ID --regimes
+uv run python -m futu_quant_bot report --run-id RUN_ID --regime-days > data/regime-days.csv
+```
+
+仅支持 full 离线回放，命令只读本地数据库，要求完整行情与原摘要一致。第一条按六种状态和预热期输出天数、正收益天数、总盈亏及日均盈亏。没有样本的组显示 N/A。第二条输出美东日期、状态、前 20 日涨跌幅、年化波动率、当日美元盈亏与日末权益。涨跌幅和波动率使用小数，0.25 表示 25%。
+
+状态使用前 21 个完整交易日的收盘价。前 20 日涨跌幅达到 ±5% 区分上涨、横盘、下跌，年化波动率达到 25% 标记高波。预热期指标留空。公司行动当日重置历史，样本外回放只在验证段内预热。首次分类需要第 22 个交易日。分类不改变交易信号或成交。详见[研究笔记 03](research/regimes.md)。

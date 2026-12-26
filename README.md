@@ -28,6 +28,8 @@
 
 [阅读第二篇研究笔记](docs/research/macd.md) · [参数热力图](docs/assets/macd-grid.svg) · [批量实验与交易复盘](docs/backtesting.md)
 
+**[研究笔记 03 · MACD 在哪些交易日赚钱？](docs/research/regimes.md)** 按前 20 日趋势和波动率拆解六种策略的每日盈亏，比较各组与买入持有的差距。
+
 ## 从行情到报告
 
 ```mermaid
